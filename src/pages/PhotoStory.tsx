@@ -48,6 +48,7 @@ function StoryFeature({ story }: { story: Story }) {
             id={cover.id}
             sizes="(max-width: 767px) 100vw, 75vw"
             priority
+            responsiveHero
             viewer={{ title, onOpen: () => setOpen(0) }}
           />
         </div>

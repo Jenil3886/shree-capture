@@ -1,46 +1,32 @@
 export type ShootDetails = {
   category: string;
   name: string;
-  phone: string;
   city: string;
   date: string;
-  requirements: string;
 };
-
-export function createEnquiryMessage(
-  name: string,
-  details: ShootDetails,
-): string {
-  const firstName = name.trim().split(/\s+/)[0] || name.trim();
-  const fields: Array<[string, string]> = [
-    ['Name', details.name],
-    ['Phone', details.phone],
-    ['Event or service', details.category],
-    ['Location', details.city],
-    ['Preferred Date', formatPreferredDate(details.date)],
-    ['Additional details', details.requirements],
-  ];
-  const providedFields = fields.flatMap(([label, input]) => {
-    const value = input.trim();
-    return value ? [`*${label}:* ${value}`] : [];
-  });
-  const paragraphs = [
-    `Hello ${firstName},`,
-    'I came across Shree Capture and would love to know more about your photography services.',
-  ];
-
-  if (providedFields.length) {
-    paragraphs.push(
-      `Here are my shoot requirements:\n\n${providedFields.join('\n')}`,
-    );
-  }
-
-  paragraphs.push(
-    "I'd love to know about your availability, packages, and how we can take this forward.",
-    'Looking forward to connecting with you!',
-    '_Enquiry via Shree Capture Website_',
-  );
-  return paragraphs.join('\n\n');
+export function createEnquiryMessage(template: string, details: ShootDetails) {
+  const fields: Record<string, string> = {
+    customerName: details.name,
+    eventType: details.category,
+    location: details.city,
+    eventDate: formatPreferredDate(details.date),
+  };
+  return template
+    .split(/\r?\n/)
+    .flatMap((line) => {
+      let missing = false;
+      const rendered = line.replace(
+        /\{(customerName|eventType|location|eventDate)\}/g,
+        (_, key: string) => {
+          if (!fields[key]) missing = true;
+          return fields[key];
+        },
+      );
+      return missing ? [] : [rendered];
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function formatPreferredDate(value: string): string {

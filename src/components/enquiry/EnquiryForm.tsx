@@ -1,7 +1,8 @@
 import { signal } from '../../seo/events';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { postJson, studioApi } from '../studio/api';
-import { studioContacts, type StudioContact } from '../../data/contacts';
+import { useBusinessContact } from './businessContact';
+import type { ShootDetails } from './whatsapp';
 import { createEnquiryMessage, createWhatsAppUrl } from './whatsapp';
 import EnquiryIcon from './EnquiryIcon';
 
@@ -55,16 +56,16 @@ type Errors = Partial<Record<FieldName, string>>;
 
 export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
   const [fields, setFields] = useState(initialFields);
-  const [recipient, setRecipient] = useState<StudioContact>(studioContacts[0]);
+  const { contact, refresh, refreshing } = useBusinessContact();
   const pending = useRef(false);
   const confirmationHeading = useRef<HTMLDivElement>(null);
   const requests = useRef(new Map<string, string>());
   const [submitting, setSubmitting] = useState(false);
-  const [confirmation, setConfirmation] = useState<{
-    recipient: StudioContact;
-    message: string;
-  }>();
-  const [messageOverride, setMessageOverride] = useState<string>();
+  const [confirmation, setConfirmation] = useState<ShootDetails>();
+  const message =
+    confirmation && !refreshing && contact?.template
+      ? createEnquiryMessage(contact.template, confirmation)
+      : '';
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState('');
   useEffect(() => {
@@ -115,13 +116,11 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
         ...postJson({ ...details, requestId }),
         credentials: 'omit',
       });
-      if (!result?.submitted)
+      if (result?.submitted !== true)
         throw new TypeError('Enquiry acknowledgement missing');
       signal('enquiry_saved');
-      setConfirmation({
-        recipient,
-        message: createEnquiryMessage(recipient.name, details),
-      });
+      setConfirmation(details);
+      refresh();
     } catch (cause) {
       pending.current = false;
       setError(
@@ -213,32 +212,6 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
               />
             </div>
           </div>
-          <fieldset
-            className="enquiry-choice-group enquiry-contacts"
-            disabled={submitting}
-          >
-            <legend>Your WhatsApp contact</legend>
-            <div className="recipient-options">
-              {studioContacts.map((contact) => (
-                <label key={contact.id} className="enquiry-choice">
-                  <input
-                    type="radio"
-                    name="recipient"
-                    value={contact.id}
-                    checked={recipient.id === contact.id}
-                    onChange={() => setRecipient(contact)}
-                    className="sr-only"
-                  />
-                  <span className="recipient-card">
-                    {contact.name}
-                    <span className="enquiry-choice-check">
-                      <EnquiryIcon name="check" />
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
         </>
       )}
       <div className="form-submit">
@@ -257,45 +230,25 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
               <span className="enquiry-success-icon">
                 <EnquiryIcon name="check" />
               </span>
-              <h2>Enquiry saved</h2>
+              <h2>Thank you for reaching out!</h2>
               <p>
-                Your details have reached the studio. You can continue the
-                conversation with {confirmation.recipient.name} on WhatsApp.
+                We've received your enquiry. Our team will get in touch with you
+                shortly.
               </p>
             </div>
-            <a
-              href={createWhatsAppUrl(
-                confirmation.recipient.phone,
-                messageOverride ?? confirmation.message,
-              )}
-              target="_blank"
-              rel="noreferrer"
-              className="primary-action enquiry-submit"
-            >
-              Continue on WhatsApp <EnquiryIcon name="arrow" />
-            </a>
-            <details className="enquiry-message">
-              <summary>Preview or edit WhatsApp message</summary>
-              <label className="sr-only" htmlFor="whatsapp-message">
-                WhatsApp message
-              </label>
-              <textarea
-                id="whatsapp-message"
-                className="field"
-                rows={5}
-                value={messageOverride ?? confirmation.message}
-                onChange={(event) => setMessageOverride(event.target.value)}
-              />
-              {messageOverride !== undefined && (
-                <button
-                  type="button"
-                  className="enquiry-text-button"
-                  onClick={() => setMessageOverride(undefined)}
+            {contact?.whatsapp && message && (
+              <>
+                <p>Want to discuss your plans right away?</p>
+                <a
+                  href={createWhatsAppUrl(contact.whatsapp, message)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="primary-action enquiry-submit"
                 >
-                  Reset message
-                </button>
-              )}
-            </details>
+                  Chat on WhatsApp <EnquiryIcon name="arrow" />
+                </a>
+              </>
+            )}
           </div>
         ) : (
           <>
@@ -304,13 +257,13 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
               disabled={submitting}
               className="primary-action enquiry-submit"
             >
-              {submitting ? 'Sending enquiry…' : 'Send enquiry'}
+              {submitting ? 'Sending enquiry…' : 'Send Enquiry'}
               {!submitting && <EnquiryIcon name="arrow" />}
             </button>
             <p className="enquiry-submit-note" role="status">
               {submitting
                 ? 'Saving your details with the studio.'
-                : 'You can continue on WhatsApp after sending.'}
+                : 'Our team will get in touch with you shortly.'}
             </p>
           </>
         )}

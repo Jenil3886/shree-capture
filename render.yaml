@@ -16,7 +16,15 @@ services:
       - key: VITE_PORTFOLIO_EDITOR_URL
         value: https://studio-shreecapture.onrender.com/portfolio/
       - key: VITE_PUBLIC_SITE_URL
-        value: https://shree-capture.onrender.com
+        value: https://shreecapture.onrender.com
+      - key: VITE_SITE_URL
+        value: https://shreecapture.onrender.com
+      - key: VITE_PUBLIC_FALLBACK_CALLING
+        value: "916351195084"
+      - key: VITE_PUBLIC_FALLBACK_EMAIL
+        value: shreemukundamcapture@gmail.com
+      - key: VITE_SITE_ENV
+        value: staging
     routes:
       - type: rewrite
         source: /services/wedding-photography
@@ -73,6 +81,10 @@ services:
         source: /studio/login
         destination: /studio/login/index.html
     headers:
+      # Staging service only. Never copy this wildcard header to Production.
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
       - path: /
         name: Cache-Control
         value: no-cache

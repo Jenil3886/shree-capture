@@ -1,11 +1,6 @@
+import { useBusinessContact } from '../enquiry/businessContact';
 import { Link } from 'react-router-dom';
-import {
-  studioName,
-  formatPhone,
-  studioContacts,
-  studioEmail,
-  studioInstagram,
-} from '../../data/contacts';
+import { studioName, formatPhone, studioInstagram } from '../../data/contacts';
 
 function InstagramIcon() {
   return (
@@ -27,18 +22,16 @@ function MailIcon() {
 }
 
 export default function SiteFooter() {
-  const orderedContacts = [...studioContacts].sort((a, b) => {
-    const order = ['darshan', 'prince', 'jenil'];
-    return order.indexOf(a.id) - order.indexOf(b.id);
-  });
-
   function backToTop() {
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)')
+      .matches
       ? 'instant'
       : 'smooth';
     window.scrollTo({ top: 0, behavior });
   }
 
+  const { contact } = useBusinessContact();
+  const studioEmail = contact?.email;
   return (
     <footer className="site-footer mt-auto">
       <section className="footer-cta" aria-labelledby="footer-cta-title">
@@ -65,8 +58,12 @@ export default function SiteFooter() {
                 loading="lazy"
               />
             </Link>
-            <p className="footer-brand-tagline">Photographs, felt for a lifetime.</p>
-            <p className="footer-brand-descriptor">Portrait · Wedding · Travel</p>
+            <p className="footer-brand-tagline">
+              Photographs, felt for a lifetime.
+            </p>
+            <p className="footer-brand-descriptor">
+              Portrait · Wedding · Travel
+            </p>
             <div className="footer-socials" aria-label="Social and email links">
               <a
                 href={studioInstagram.url}
@@ -76,9 +73,14 @@ export default function SiteFooter() {
               >
                 <InstagramIcon />
               </a>
-              <a href={`mailto:${studioEmail}`} aria-label={`Email ${studioEmail}`}>
-                <MailIcon />
-              </a>
+              {studioEmail && (
+                <a
+                  href={`mailto:${studioEmail}`}
+                  aria-label={`Email ${studioEmail}`}
+                >
+                  <MailIcon />
+                </a>
+              )}
             </div>
           </div>
 
@@ -94,13 +96,23 @@ export default function SiteFooter() {
 
           <div className="footer-contact">
             <h3>Let&apos;s connect</h3>
-            {orderedContacts.map((contact) => (
-              <a key={contact.id} href={`tel:+${contact.phone}`}>
-                <span>{contact.name}</span>
-                <span>{formatPhone(contact.phone)}</span>
-              </a>
-            ))}
-            <a href={`mailto:${studioEmail}`}>{studioEmail}</a>
+            {contact && (
+              <>
+                <a href={'tel:+' + contact.calling}>
+                  {formatPhone(contact.calling)}
+                </a>
+                {contact.whatsapp && (
+                  <a
+                    href={'https://wa.me/' + contact.whatsapp}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    WhatsApp
+                  </a>
+                )}
+                <a href={`mailto:${studioEmail}`}>{studioEmail}</a>
+              </>
+            )}
             <a href={studioInstagram.url} target="_blank" rel="noreferrer">
               {studioInstagram.label}
             </a>
@@ -108,7 +120,9 @@ export default function SiteFooter() {
         </div>
 
         <div className="footer-bottom">
-          <p>© {new Date().getFullYear()} {studioName}</p>
+          <p>
+            © {new Date().getFullYear()} {studioName}
+          </p>
           <button type="button" onClick={backToTop}>
             Back to top <span aria-hidden="true">↑</span>
           </button>

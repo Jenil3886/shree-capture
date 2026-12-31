@@ -1,10 +1,12 @@
 import { useLocation } from 'react-router-dom';
 import { portfolioEditorBase } from './deployment';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SavedPhoto } from '../../data/photoPlacements';
 import { readWithRetry, studioApi, type StudioSession } from './api';
 import { StudioContext, type StudioState } from './studioContext';
 import { isSessionIdentity, useSession } from './useSession';
+
+const publicPhotoFreshnessMs = 60_000;
 
 function isPortfolioSession(value: unknown): value is StudioSession {
   return (
@@ -15,21 +17,35 @@ function isPortfolioSession(value: unknown): value is StudioSession {
 
 export default function StudioProvider({ children }: { children: ReactNode }) {
   const [photos, setPhotos] = useState<StudioState['photos']>({});
+  const lastPublicPhotoRead = useRef(0);
   const { search, pathname } = useLocation();
   const packagesPage = /^\/packages(?:\/|$)/.test(pathname);
+  const wantsEditor = new URLSearchParams(search).get('edit') === '1';
+  // Stay signed in when a standalone editor switches to preview mode.
+  // Ordinary visitors never need a protected session probe.
+  const [editorActive, setEditorActive] = useState(wantsEditor);
+  const [editing, setEditingMode] = useState(wantsEditor);
+  function setEditing(value: boolean) {
+    if (value) setEditorActive(true);
+    setEditingMode(value);
+  }
+  const editorRoute = pathname.replace(/\/+$/, '') === '/studio/login';
   const { session, status, refresh, update } = useSession(
     '/studio/session',
     isPortfolioSession,
-    !portfolioEditorBase && !packagesPage,
+    !portfolioEditorBase &&
+      !packagesPage &&
+      (import.meta.env.BASE_URL !== '/' ||
+        editorRoute ||
+        editorActive ||
+        wantsEditor),
   );
   const authenticated = !packagesPage && status === 'authenticated';
-  const [editing, setEditing] = useState(
-    () => new URLSearchParams(search).get('edit') === '1',
-  );
   const sessionKey = session
     ? [session.email, session.role, session.expiresAt].join(':')
     : '';
   function updateSession(value: StudioSession | null) {
+    setEditorActive(Boolean(value));
     if (!value) setEditing(false);
     update(value);
   }
@@ -38,9 +54,17 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
     if (packagesPage) return;
     const controller = new AbortController();
     const { signal } = controller;
+    const isPublicWebsite = import.meta.env.BASE_URL === '/';
     let pending = false;
-    const load = () => {
-      if (signal.aborted || pending) return;
+    const load = (force = false) => {
+      if (
+        signal.aborted ||
+        pending ||
+        (!force &&
+          isPublicWebsite &&
+          Date.now() - lastPublicPhotoRead.current < publicPhotoFreshnessMs)
+      )
+        return;
       pending = true;
       void readWithRetry(
         () => studioApi<SavedPhoto[]>('/photos', { signal }),
@@ -48,11 +72,14 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
       )
         .then((placements) => {
           if (controller.signal.aborted || !Array.isArray(placements)) return;
+          if (isPublicWebsite) lastPublicPhotoRead.current = Date.now();
           setPhotos((current) => {
-            const next = { ...current };
+            let next = current;
             for (const photo of placements) {
-              if ((next[photo.id]?.revision ?? -1) < photo.revision)
+              if ((next[photo.id]?.revision ?? -1) < photo.revision) {
+                if (next === current) next = { ...current };
                 next[photo.id] = photo;
+              }
             }
             return next;
           });
@@ -64,13 +91,15 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
           pending = false;
         });
     };
-    if (import.meta.env.BASE_URL !== '/' || document.readyState === 'complete')
-      queueMicrotask(load);
-    else window.addEventListener('load', load, { once: true });
-    window.addEventListener('online', load);
+    const initialRead = () => load();
+    const onReconnect = () => load(true);
+    if (!isPublicWebsite || document.readyState === 'complete')
+      queueMicrotask(initialRead);
+    else window.addEventListener('load', initialRead, { once: true });
+    window.addEventListener('online', onReconnect);
     return () => {
-      window.removeEventListener('load', load);
-      window.removeEventListener('online', load);
+      window.removeEventListener('load', initialRead);
+      window.removeEventListener('online', onReconnect);
       controller.abort();
     };
   }, [packagesPage]);

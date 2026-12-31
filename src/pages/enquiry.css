@@ -1,6 +1,5 @@
 .enquiry-page {
   --enquiry-surface: var(--navigation);
-  --enquiry-card: var(--paper);
   --enquiry-selected: var(--paper-deep);
   --enquiry-radius: 12px;
 }
@@ -64,14 +63,6 @@
   gap: 26px;
 }
 
-.enquiry-form fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.enquiry-choice-group legend,
 .enquiry-direct h2,
 .enquiry-confirmation h2 {
   margin: 0 0 13px;
@@ -79,78 +70,9 @@
   font: 400 clamp(23px, 2.4vw, 32px)/1.1 var(--display);
 }
 
-.recipient-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
-}
-
-.enquiry-choice {
-  min-width: 0;
-  cursor: pointer;
-}
-
-.recipient-card {
-  display: flex;
-  min-width: 0;
-  min-height: 48px;
-  height: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 9px;
-  padding: 10px;
-  border: 1px solid var(--control-line);
-  border-radius: 8px;
-  background: var(--enquiry-card);
-  text-align: start;
-  font-size: 13px;
-  line-height: 1.35;
-  transition:
-    border-color 180ms,
-    background-color 180ms;
-}
-
 .enquiry-channel-icon,
 .enquiry-success-icon {
   color: var(--gold-ink);
-}
-
-.enquiry-choice-check {
-  display: grid;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  visibility: hidden;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--gold-ink);
-  color: var(--on-dark);
-}
-
-.enquiry-choice-check svg {
-  width: 12px;
-  height: 12px;
-}
-
-.enquiry-choice input:checked + span {
-  border-color: var(--gold-ink);
-  background: var(--enquiry-selected);
-}
-
-.enquiry-choice input:checked + span .enquiry-choice-check {
-  visibility: visible;
-}
-
-.enquiry-choice input:focus-visible + span {
-  outline: 2px solid var(--gold-ink);
-  outline-offset: 3px;
-}
-
-@media (hover: hover) {
-  .enquiry-choice:hover input:not(:disabled, :checked) + span {
-    border-color: var(--ink);
-    background: var(--enquiry-selected);
-  }
 }
 
 .enquiry-fields {
@@ -217,14 +139,6 @@
   margin-bottom: 10px;
 }
 
-.enquiry-form .enquiry-contacts {
-  padding-top: 12px;
-}
-
-.enquiry-contacts legend {
-  margin-bottom: 0;
-}
-
 .enquiry-submit {
   justify-content: space-between;
   min-height: 52px;
@@ -280,23 +194,17 @@
   background: var(--enquiry-selected);
 }
 
-.enquiry-message,
 .enquiry-text-button {
   color: var(--gold-ink);
   font-size: 13px;
   text-underline-offset: 3px;
 }
 
-.enquiry-message summary,
 .enquiry-text-button {
   min-height: 44px;
   padding-block: 12px;
   cursor: pointer;
   text-decoration: underline;
-}
-
-.enquiry-message .field {
-  margin-top: 6px;
 }
 
 .enquiry-selected-story {
@@ -312,6 +220,7 @@
 }
 
 .enquiry-direct ul {
+  min-height: 248px;
   margin: 0;
 }
 
@@ -375,8 +284,7 @@
     aspect-ratio: 2.1;
   }
 
-  .enquiry-fields,
-  .recipient-options {
+  .enquiry-fields {
     grid-template-columns: 1fr;
   }
 }
@@ -384,9 +292,5 @@
 @media (min-width: 768px) and (max-width: 1000px) {
   .enquiry-workspace {
     grid-template-columns: minmax(0, 1fr) minmax(200px, 0.5fr);
-  }
-
-  .recipient-options {
-    grid-template-columns: 1fr;
   }
 }

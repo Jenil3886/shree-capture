@@ -33,7 +33,7 @@ export default function Home() {
         <div className="opening-wash" />
         <div className="opening-welcome">
           <p>Photography &amp; cinematography · Surat, Gujarat</p>
-          <h1 id="home-heading">Shree <em>Capture</em></h1>
+          <h1 id="home-heading">Shree <em>Capture</em><span className="sr-only"> Photography and Cinematography in Surat</span></h1>
           <span>Photographs, felt for a lifetime</span>
           <Link to="/work">Enter the collection <span aria-hidden="true">↗</span></Link>
         </div>
@@ -61,7 +61,7 @@ export default function Home() {
         <div className="introduction-copy">
           <p className="editorial-overline">The way we see it</p>
           <h2>Let the day unfold.<br />We’ll keep what <em>matters.</em></h2>
-          <p>We’re three brothers behind Shree Capture, a photography and cinematography studio serving Surat, Gujarat. We photograph weddings, portraits and journeys. The in-between moments often become the ones we return to.</p>
+          <p>We’re three brothers behind Shree Capture, a photography and cinematography studio serving Surat, Gujarat. Since 2026, we’ve photographed weddings, portraits and journeys. The in-between moments often become the ones we return to.</p>
           <Link className="editorial-link" to="/about">A little about the studio <span aria-hidden="true">↗</span></Link>
           <span className="signature-word">Shree Capture</span>
         </div>

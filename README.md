@@ -1,10 +1,16 @@
 # Shree Mukundam Capture website
 
-The React site includes the public portfolio, photo stories and WhatsApp enquiry
-pages. The Owner opens `/studio/login` and signs in with the same email and
+The React site includes the public portfolio, photo stories and an enquiry form with optional WhatsApp follow-up. The Owner opens `/studio/login` and signs in with the same email and
 password used for the private Studio. The portfolio opens in **Edit mode**.
 Setup and password recovery open the private Studio and offer a return to the
 portfolio editor after the password is saved.
+
+## Public business contacts
+
+The Owner can update **Settings → Business Settings → Business Contact Information**.
+The public app reads `GET /api/enquiries/contact` after load, on focus, on reconnect and after a confirmed submission. Phone and email metadata are added to JSON-LD at runtime. The static HTML omits mutable contact details. Individual founder information stays on About. Public package discussions use this same contact independently of archived PDF details.
+
+Only an enabled public message template permits WhatsApp links. Calling and email are separate channels. The public message template must contain only customer-facing copy. Use `{customerName}`, `{eventType}`, `{location}` and `{eventDate}` on separate lines. A missing value removes its line. If contact data is unavailable the form still works. Only the designated public backup phone and email are offered during a lookup outage. Set VITE_PUBLIC_FALLBACK_CALLING (international digits without +) and VITE_PUBLIC_FALLBACK_EMAIL on the static site. The example values use the existing public Jenil line and studio email. Keep this backup line authorized independently from the current primary number. Rotate the fallback build settings and rebuild before retiring either channel. Previously returned API contacts are never stored as the backup. Retry contact lookup, reconnect or refocus to read current settings. Failed enquiry retries reuse the request ID for unchanged input while this form remains mounted. Only an explicit click opens WhatsApp.
 
 ## Run locally
 
@@ -53,17 +59,20 @@ monitoring, backup and release approval.
 
 See the [SEO audit and owner guide](SEO.md) before release.
 
-`npm run build` prerenders the public routes into `dist`. The generated
-`sitemap.xml`, `robots.txt` and directory index files share the same published
-story list and canonical origin. Run `npm run test:seo` against the built output.
+`npm run build` prerenders the public routes into `dist`. A local build defaults
+to noindex. Build an indexable production fixture with
+`VITE_SITE_ENV=production VITE_SITE_URL=https://shreecapture.onrender.com npm run build`,
+then run `npm run test:seo`. To check a second, noindex artifact, build with
+`VITE_SITE_ENV=staging` and point `SEO_STAGING_DIST` at its output while running
+the SEO suite. See [the indexing and release guide](WEBSITE-INDEXING.md).
 `npm run preview` serves the generated documents locally and returns HTTP 404
 for missing pages. The authenticated `--base=/portfolio/` build remains an SPA
 with noindex metadata and without a public sitemap.
 
 ### Render configuration to apply only with release approval
 
-The site still publishes `dist`. The committed `render.yaml` records the intended
-settings for the existing service; verify saved Dashboard settings separately.
+The site still publishes `dist`. The `render.yaml` reference records intended
+settings for the existing staging service; verify saved Dashboard settings separately.
 Pin `NODE_VERSION=24.24.0` for Render builds. Replace the public service’s wildcard
 `/* → /index.html` rewrite with these **Rewrite** rules. Root `/` uses
 the generated `index.html`.
@@ -110,8 +119,8 @@ noindex headers and the backend’s authorization through `/api`.
 
 ### Search Console, Bing and Business Profile
 
-- Confirm the canonical HTTPS origin before release. Set `VITE_SITE_URL` only
-  if the public origin differs from `https://shree-capture.onrender.com`.
+- Set `VITE_SITE_URL=https://shreecapture.onrender.com` on both public services.
+  Set `VITE_SITE_ENV=production` on Production and `VITE_SITE_ENV=staging` on staging.
 - Use a Search Console URL-prefix property and Bing Webmaster Tools for that
   origin. For HTML tag verification, set `VITE_GOOGLE_SITE_VERIFICATION` or
   `VITE_BING_SITE_VERIFICATION` to the issued tag's **content value** and

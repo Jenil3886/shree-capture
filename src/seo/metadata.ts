@@ -1,12 +1,7 @@
 import { services } from '../data/services';
 import { bundledDimensions } from '../data/photoVariants';
 import { approvedAboutStory } from '../data/aboutStory';
-import {
-  studioContacts,
-  studioEmail,
-  studioInstagram,
-  studioName,
-} from '../data/contacts';
+import { studioInstagram, studioName } from '../data/contacts';
 import {
   photoPlacements,
   storyCoverId,
@@ -15,25 +10,27 @@ import {
 } from '../data/photoPlacements';
 import { stories } from '../data/portfolio';
 
-const origin = new URL(
-  import.meta.env.VITE_SITE_URL || 'https://shree-capture.onrender.com',
-);
-if (
-  origin.protocol !== 'https:' ||
-  /^(localhost|.*\.localhost|127\..*|\[::1\])$/.test(origin.hostname) ||
-  origin.href !== origin.origin + '/'
-) {
-  throw new Error('VITE_SITE_URL must be a bare HTTPS origin.');
-}
+const origin = new URL(import.meta.env.VITE_SITE_URL);
+export const siteIndexable = import.meta.env.VITE_SITE_INDEXABLE === true;
 const absolute = (path: string) => new URL(path, origin).href;
 const organization = absolute('/#studio');
 const website = absolute('/#website');
 
 const approvedAbout = approvedAboutStory();
+const founders = [
+  { name: 'Prince', jobTitle: 'Cinematography and Editing' },
+  { name: 'Darshan', jobTitle: 'Photography' },
+  { name: 'Jenil', jobTitle: 'Management and Editing' },
+].map((person) => ({
+  '@type': 'Person',
+  '@id': absolute('/about#' + person.name.toLowerCase()),
+  ...person,
+  worksFor: { '@id': organization },
+}));
 
 const pages = {
   '/': {
-    title: 'Photography & Cinematography Studio in Surat',
+    title: 'Wedding Photography & Cinematography in Surat',
     description:
       'Three brothers behind Shree Capture photograph weddings and portraits and create cinematic films in Surat, Gujarat. Explore our work and enquire about your date.',
     image: photoPlacements['home:hero'],
@@ -100,6 +97,7 @@ export function normalizePath(path: string) {
 export function headTags(
   pathname: string,
   { privateBuild = false, editing = false, aboutPreview = false } = {},
+  contact?: { calling: string; email: string },
 ): HeadTag[] {
   const path = normalizePath(pathname);
   const login = path === privateLogin;
@@ -168,19 +166,33 @@ export function headTags(
     containedInPlace: { '@type': 'State', name: 'Gujarat' },
   };
   const business = {
-    '@type': 'Organization',
+    '@type': ['Organization', 'LocalBusiness'],
     '@id': organization,
     name: studioName,
     description: pages['/'].description,
-    telephone: '+' + studioContacts[0].phone,
+
     url: absolute('/'),
     logo: absolute('/brand/shree-capture-dark.png'),
-    email: studioEmail,
-    contactPoint: studioContacts.map(({ phone }) => ({
-      '@type': 'ContactPoint',
-      contactType: 'enquiries',
-      telephone: '+' + phone,
-    })),
+
+    foundingDate: '2026',
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Surat',
+      addressRegion: 'Gujarat',
+      addressCountry: 'IN',
+    },
+    founder: founders.map((person) => ({ '@id': person['@id'] })),
+    ...(contact && {
+      telephone: '+' + contact.calling,
+      email: contact.email,
+      contactPoint: [
+        {
+          '@type': 'ContactPoint',
+          contactType: 'enquiries',
+          telephone: '+' + contact.calling,
+        },
+      ],
+    }),
     sameAs: [studioInstagram.url],
     areaServed,
   };
@@ -194,6 +206,18 @@ export function headTags(
       publisher: { '@id': organization },
     },
     photo,
+    ...founders,
+    {
+      '@type': 'WebPage',
+      '@id': canonical + '#webpage',
+      url: canonical,
+      name: heading,
+      description,
+      isPartOf: { '@id': website },
+      primaryImageOfPage: { '@id': photo['@id'] },
+      publisher: { '@id': organization },
+      ...(path !== '/' && { breadcrumb: { '@id': canonical + '#breadcrumb' } }),
+    },
   ];
   if (service || path === '/') {
     for (const item of service ? [service] : services) {
@@ -203,7 +227,11 @@ export function headTags(
         name: item.label,
         serviceType:
           item.category === 'Wedding'
-            ? ['Wedding photography', 'Wedding cinematography']
+            ? [
+                'Wedding photography',
+                'Wedding cinematography',
+                'Candid photography',
+              ]
             : [
                 'Portrait photography',
                 'Pre-wedding photography',
@@ -228,6 +256,7 @@ export function headTags(
     ];
     graph.push({
       '@type': 'BreadcrumbList',
+      '@id': canonical + '#breadcrumb',
       itemListElement: crumbs.map(([name, href], index) => ({
         '@type': 'ListItem',
         position: index + 1,
@@ -241,7 +270,8 @@ export function headTags(
       '@type': 'Article',
       headline: story.title,
       description,
-      mainEntityOfPage: canonical,
+      '@id': canonical + '#article',
+      mainEntityOfPage: { '@id': canonical + '#webpage' },
       image: { '@id': photo['@id'] },
       author: { '@id': organization },
       publisher: { '@id': organization },
@@ -258,10 +288,16 @@ export function headTags(
   return [
     title(heading),
     meta('description', description),
-    meta('robots', 'index, follow, max-image-preview:large'),
+    meta(
+      'robots',
+      siteIndexable
+        ? 'index, follow, max-image-preview:large'
+        : 'noindex, nofollow',
+    ),
     { tag: 'link', attributes: { rel: 'canonical', href: canonical } },
     property('og:type', story ? 'article' : 'website'),
     property('og:site_name', studioName),
+    property('og:locale', 'en_IN'),
     property('og:title', heading + ' | ' + studioName),
     property('og:description', description),
     property('og:url', canonical),
@@ -278,7 +314,7 @@ export function headTags(
     meta('twitter:description', description),
     meta('twitter:image', photo.contentUrl),
     meta('twitter:image:alt', image.alt),
-    ...(path === '/'
+    ...(siteIndexable && path === '/'
       ? verification.flatMap(([key, value]) =>
           value ? [meta(key, value)] : [],
         )
@@ -295,5 +331,5 @@ export function headTags(
 }
 
 export function sitemapUrls() {
-  return publicRoutes.map(absolute);
+  return siteIndexable ? publicRoutes.map(absolute) : [];
 }

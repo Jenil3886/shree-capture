@@ -1,8 +1,10 @@
-/* global fetch, URL */
+/* global fetch, process, URL */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { access, readFile, readdir } from 'node:fs/promises';
 import { preview } from 'vite';
+import { resolve } from 'node:path';
+import { resolveSiteSeo } from '../scripts/siteSeo.ts';
 import { stories } from '../src/data/portfolio.ts';
 
 const publicPaths = [
@@ -26,6 +28,8 @@ const seoTags = (head, type) =>
 
 const dist = new URL('../dist/', import.meta.url);
 const local = 'https://test.example';
+const productionOrigin = 'https://shreecapture.onrender.com';
+const stagingOrigin = 'https://shree-capture.onrender.com';
 const artifact = (path) => readFile(new URL(path.slice(1), dist), 'utf8');
 
 test('built HTML contains crawlable content and route-specific metadata', async () => {
@@ -34,9 +38,11 @@ test('built HTML contains crawlable content and route-specific metadata', async 
     robots,
   )?.[1];
   assert.ok(sitemapUrl, robots);
-  const canonicalOrigin = new URL(sitemapUrl).origin;
+  assert.equal(sitemapUrl, productionOrigin + '/sitemap.xml');
+  const canonicalOrigin = productionOrigin;
   assert.match(robots, /^User-agent: \*\nAllow: \/$/m);
   const sitemap = await artifact('/sitemap.xml');
+  assert.ok(!sitemap.includes(stagingOrigin));
   assert.deepEqual(
     [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
     publicPaths.map((path) => canonicalOrigin + path),
@@ -60,6 +66,7 @@ test('built HTML contains crawlable content and route-specific metadata', async 
       ...head.matchAll(/<link rel="modulepreload" href="([^"]+)">/g),
     ].map((match) => match[1]);
     assert.ok(preloads.length > 0, path);
+    assert.ok(!html.includes(stagingOrigin), path);
     if (path === '/work' || path === '/stories' || path.startsWith('/story/')) {
       const hints = [...head.matchAll(/<link[^>]*as="image"[^>]*>/gi)]
         .map(([tag]) => tag)
@@ -69,18 +76,31 @@ test('built HTML contains crawlable content and route-specific metadata', async 
       assert.ok(lead, path);
       assert.equal(attribute(lead, 'loading'), 'eager');
       assert.ok(attribute(lead, 'srcSet'));
+      const source = html.match(/<source type="image\/avif"[^>]+>/)?.[0];
+      if (source) {
+        assert.equal(attribute(hints[0], 'type'), 'image/avif');
+        assert.equal(attribute(source, 'sizes'), attribute(lead, 'sizes'));
+        for (const item of attribute(source, 'srcSet').split(', ')) {
+          images.add(item.split(' ')[0]);
+        }
+      }
       assert.equal(
         attribute(hints[0], 'imageSrcSet'),
-        attribute(lead, 'srcSet'),
+        attribute(source ?? lead, 'srcSet'),
       );
       assert.equal(attribute(hints[0], 'imageSizes'), attribute(lead, 'sizes'));
       assert.ok(head.indexOf(hints[0]) < head.indexOf('<script type="module"'));
-      assert.equal(
-        html.split(
-          'rel="preload" as="image" href="/brand/header-wordmark.webp"',
-        ).length,
-        2,
-      );
+      const brandHints = [...html.matchAll(/<link[^>]*>/gi)]
+        .map(([tag]) => tag)
+        .filter(
+          (tag) =>
+            attribute(tag, 'rel') === 'preload' &&
+            attribute(tag, 'href') === '/brand/header-wordmark.webp',
+        );
+      assert.equal(brandHints.length, 1, path);
+      assert.equal(attribute(brandHints[0], 'as'), 'image');
+      if (source)
+        assert.equal(attribute(brandHints[0], 'fetchpriority'), 'low');
     }
     assert.ok(
       preloads.every((file) => !/PhotoEditor|ConceptPreview/.test(file)),
@@ -141,10 +161,17 @@ test('built HTML contains crawlable content and route-specific metadata', async 
     );
     assert.equal(structured['@context'], 'https://schema.org');
     const types = structured['@graph'].flatMap((node) => node['@type']);
-    for (const type of ['Organization', 'WebSite', 'ImageObject'])
+    for (const type of [
+      'Organization',
+      'LocalBusiness',
+      'WebSite',
+      'WebPage',
+      'ImageObject',
+      'Person',
+    ])
       assert.ok(types.includes(type), path + ' ' + type);
     const business = structured['@graph'].find(
-      (node) => node['@type'] === 'Organization',
+      (node) => node['@id'] === canonicalOrigin + '/#studio',
     );
     const imageNode = structured['@graph'].find(
       (node) => node['@type'] === 'ImageObject',
@@ -153,6 +180,25 @@ test('built HTML contains crawlable content and route-specific metadata', async 
     assert.equal(imageNode.width.value, Number(metas.get('og:image:width')));
     assert.equal(imageNode.height.value, Number(metas.get('og:image:height')));
     assert.equal(business.areaServed.name, 'Surat');
+    assert.equal(business.foundingDate, '2026');
+    assert.deepEqual(business.address, {
+      '@type': 'PostalAddress',
+      addressLocality: 'Surat',
+      addressRegion: 'Gujarat',
+      addressCountry: 'IN',
+    });
+    assert.deepEqual(
+      business.founder.map(
+        (founder) =>
+          structured['@graph'].find((node) => node['@id'] === founder['@id'])
+            ?.name,
+      ),
+      ['Prince', 'Darshan', 'Jenil'],
+    );
+    assert.equal(
+      structured['@graph'].find((node) => node['@type'] === 'WebPage').url,
+      canonicalOrigin + path,
+    );
     assert.equal(business.name, 'Shree Capture');
     assert.equal(business.url, canonicalOrigin + '/');
     assert.equal(new URL(business.logo).origin, canonicalOrigin);
@@ -278,7 +324,7 @@ test('public preview serves success, redirect and error status codes', async (t)
   assert.equal(redirect.headers.get('location'), '/work?category=wedding');
 });
 
-test('the built site keeps the public About content while the redesign awaits approval', async () => {
+test('public About includes the confirmed founders without review artwork or draft claims', async () => {
   const home = await artifact('/index.html');
   const about = await artifact('/about/index.html');
   const builtAssets = await readdir(new URL('assets/', dist));
@@ -288,13 +334,18 @@ test('the built site keeps the public About content while the redesign awaits ap
     ),
   );
   assert.match(home, /A little about the studio/);
-  assert.match(about, /Made with a sense of <em>wonder\.<\/em>/);
+  assert.match(
+    about,
+    /Three brothers\. One vision\. <em>Countless stories\.<\/em>/,
+  );
+  for (const name of ['Prince', 'Darshan', 'Jenil'])
+    assert.ok(about.includes(`<dt>${name}</dt>`));
   for (const html of [home, about]) {
     assert.doesNotMatch(
       html,
       /Photo awaiting owner approval|Profile awaiting approval|aboutReview=1|Cinematographer &amp; Video Editor|EST\. 2026|Conceptual illustration|Different perspectives/,
     );
-    assert.doesNotMatch(html, /"@type"\s*:\s*"Person"/);
+    assert.doesNotMatch(html, /years? of (?:experience|photography)/);
   }
 });
 
@@ -304,4 +355,148 @@ test('the public enquiry page keeps its form when an editor handoff target is co
   assert.match(html, /Your name/);
   assert.match(html, /Phone number/);
   assert.doesNotMatch(html, /Continue to the public enquiry form/);
+});
+
+test('public build target cannot inherit the other Render environment', () => {
+  const hostname = (url) => new URL(url).hostname;
+  assert.equal(resolveSiteSeo({}).indexable, false);
+  assert.throws(
+    () =>
+      resolveSiteSeo({ RENDER_EXTERNAL_HOSTNAME: hostname(productionOrigin) }),
+    /VITE_API_BASE_URL/,
+  );
+  assert.equal(
+    resolveSiteSeo({
+      RENDER_EXTERNAL_HOSTNAME: hostname(productionOrigin),
+      VITE_API_BASE_URL: 'https://shreecapture-api.onrender.com/api',
+    }).indexable,
+    true,
+  );
+  assert.equal(
+    resolveSiteSeo({
+      RENDER_EXTERNAL_HOSTNAME: hostname(stagingOrigin),
+      VITE_API_BASE_URL: 'https://shree-capture-api.onrender.com/api',
+    }).indexable,
+    false,
+  );
+  assert.equal(
+    resolveSiteSeo({
+      RENDER_EXTERNAL_HOSTNAME: 'shreecapture-pr-123.onrender.com',
+      VITE_SITE_ENV: 'production',
+      IS_PULL_REQUEST: 'true',
+    }).indexable,
+    false,
+  );
+  assert.throws(
+    () =>
+      resolveSiteSeo({
+        RENDER_EXTERNAL_HOSTNAME: hostname(productionOrigin),
+        VITE_SITE_ENV: 'staging',
+      }),
+    /conflicts/,
+  );
+  assert.throws(
+    () =>
+      resolveSiteSeo({
+        RENDER_EXTERNAL_HOSTNAME: hostname(stagingOrigin),
+        VITE_SITE_ENV: 'production',
+      }),
+    /conflicts/,
+  );
+  assert.throws(
+    () =>
+      resolveSiteSeo({
+        VITE_SITE_ENV: 'production',
+        VITE_SITE_URL: stagingOrigin,
+      }),
+    /VITE_SITE_URL/,
+  );
+});
+
+if (process.env.SEO_STAGING_DIST) {
+  test('staging routes and crawl controls exclude every page from indexing', async (t) => {
+    const server = await preview({
+      build: { outDir: resolve(process.env.SEO_STAGING_DIST) },
+      preview: { host: '127.0.0.1', port: 0 },
+    });
+    t.after(() => server.close());
+    const staging = 'http://127.0.0.1:' + server.httpServer.address().port;
+    for (const path of publicPaths) {
+      const response = await fetch(staging + path);
+      assert.equal(response.status, 200, path);
+      assert.equal(
+        response.headers.get('x-robots-tag'),
+        'noindex, nofollow',
+        path,
+      );
+      const head = htmlHead(await response.text());
+      assert.match(head, /name="robots" content="noindex, nofollow"/, path);
+      assert.ok(
+        head.includes(`rel="canonical" href="${productionOrigin}${path}"`),
+      );
+      assert.doesNotMatch(
+        head,
+        /google-site-verification|msvalidate\.01/,
+        path,
+      );
+    }
+    const robots = await (await fetch(staging + '/robots.txt')).text();
+    assert.match(robots, /^Allow: \/$/m);
+    assert.doesNotMatch(robots, /^Sitemap:/m);
+    const sitemap = await (await fetch(staging + '/sitemap.xml')).text();
+    assert.doesNotMatch(sitemap, /<(?:url|loc)>/);
+  });
+}
+
+test('canonical and public API settings are independent', () => {
+  for (const target of ['production', 'staging']) {
+    const env = { VITE_SITE_ENV: target, VITE_SITE_URL: productionOrigin };
+    for (const base of [
+      '/api',
+      'http://127.0.0.1:3001/api',
+      'https://api.example.com/api/',
+    ]) {
+      assert.equal(
+        resolveSiteSeo({ ...env, VITE_API_BASE_URL: base }).origin,
+        productionOrigin,
+      );
+    }
+    for (const base of [
+      productionOrigin,
+      stagingOrigin,
+      'https://shreecapture-api.onrender.com',
+    ]) {
+      assert.throws(
+        () => resolveSiteSeo({ ...env, VITE_API_BASE_URL: base }),
+        /VITE_API_BASE_URL/,
+      );
+    }
+  }
+});
+
+test('public contact and API configuration reject unsafe or cross-environment values', () => {
+  for (const [hostname, api] of [
+    ['shreecapture', 'shree-capture'],
+    ['shree-capture', 'shreecapture'],
+  ]) {
+    assert.throws(
+      () =>
+        resolveSiteSeo({
+          RENDER_EXTERNAL_HOSTNAME: hostname + '.onrender.com',
+          VITE_API_BASE_URL: 'https://' + api + '-api.onrender.com/api',
+        }),
+      /VITE_API_BASE_URL/,
+    );
+  }
+  assert.throws(
+    () => resolveSiteSeo({ VITE_PUBLIC_FALLBACK_CALLING: '555' }),
+    /FALLBACK_CALLING/,
+  );
+  assert.throws(
+    () =>
+      resolveSiteSeo({
+        VITE_PUBLIC_FALLBACK_EMAIL: 'admin@example.test?bcc=x',
+      }),
+    /FALLBACK_EMAIL/,
+  );
 });

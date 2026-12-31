@@ -1,6 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
 import { photoAlt, photoPlacements } from '../data/photoPlacements';
-import { bundledDimensions, bundledPhotoVariants } from '../data/photoVariants';
+import {
+  bundledDimensions,
+  bundledPhotoVariants,
+  heroAvifSet,
+} from '../data/photoVariants';
 import { useStudio } from './studio/studioContext';
 const PhotoEditor = lazy(() => import('./studio/PhotoEditor'));
 
@@ -10,6 +14,7 @@ function PhotoImage({
   photo,
   fallback,
   hero,
+  responsiveHero,
   className,
   sizes,
   viewer,
@@ -24,6 +29,7 @@ function PhotoImage({
   };
   fallback: string;
   hero: boolean;
+  responsiveHero: boolean;
   className: string;
   sizes?: string;
   viewer?: ViewerTrigger;
@@ -44,7 +50,11 @@ function PhotoImage({
   }
   const dimensions =
     bundledDimensions(useFallback ? fallback : photo.src) ?? photo;
-  const image = (
+  const responsiveSizes =
+    !hero && bundledDimensions(photo.src) && sizes ? `auto, ${sizes}` : sizes;
+  const avif =
+    responsiveHero && !useFallback ? heroAvifSet(photo.src) : undefined;
+  const fallbackImage = (
     <img
       key={`${attempt}-${useFallback}`}
       src={useFallback ? fallback : photo.src}
@@ -58,7 +68,7 @@ function PhotoImage({
               ?.map((variant) => `${variant.src} ${variant.width}w`)
               .join(', ')
       }
-      sizes={variants && !useFallback ? sizes : undefined}
+      sizes={variants && !useFallback ? responsiveSizes : undefined}
       loading={hero ? 'eager' : 'lazy'}
       fetchPriority={hero ? 'high' : viewer ? 'low' : 'auto'}
       decoding="async"
@@ -67,6 +77,14 @@ function PhotoImage({
       style={{ objectPosition: photo.crop }}
       className={`portfolio-image h-full w-full object-cover ${status === 'error' ? 'opacity-0' : 'opacity-100'} ${className}`}
     />
+  );
+  const image = avif ? (
+    <picture className="block h-full w-full">
+      <source type="image/avif" srcSet={avif} sizes={sizes} />
+      {fallbackImage}
+    </picture>
+  ) : (
+    fallbackImage
   );
   return (
     <>
@@ -140,6 +158,7 @@ export default function Photo({
   editor = true,
   sizes,
   priority = false,
+  responsiveHero = false,
   decorative = false,
   viewer,
 }: {
@@ -147,6 +166,7 @@ export default function Photo({
   className?: string;
   editor?: boolean;
   priority?: boolean;
+  responsiveHero?: boolean;
   decorative?: boolean;
   sizes?: string;
   viewer?: ViewerTrigger;
@@ -170,6 +190,7 @@ export default function Photo({
         }}
         fallback={placement.src}
         hero={priority}
+        responsiveHero={responsiveHero && priority && photo === placement}
         className={className}
         sizes={
           sizes ??

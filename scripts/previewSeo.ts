@@ -44,6 +44,7 @@ export function previewSeo(): Plugin {
           res.setHeader('Cache-Control', 'no-cache');
           if (
             !page ||
+            body.includes('name="robots" content="noindex, nofollow"') ||
             path === '/studio/login' ||
             path === '/packages/shared' ||
             url.searchParams.get('edit') === '1'

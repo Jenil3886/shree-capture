@@ -301,6 +301,10 @@ button:disabled { cursor: wait; }
 .about-story h2 { max-width: 13ch; }
 .about-story > div:last-child { max-width: 520px; padding-top: 23px; }
 .about-story > div:last-child > p { margin: 0 0 12px; color: var(--muted); font: 400 11px/1.8 var(--sans); }
+.about-story dl { margin: 18px 0; color: var(--muted); font: 400 12px/1.6 var(--sans); }
+.about-story dl div { display: grid; grid-template-columns: 64px 1fr; gap: 12px; }
+.about-story dt { color: var(--espresso); font-weight: 600; }
+.about-story dd { margin: 0; }
 .about-story .signature-word { margin-top: 15px; }
 .about-people { --muted: var(--muted-on-champagne); display: grid; padding: clamp(38px,5vw,68px) max(var(--gutter),calc((100vw - 1000px)/2)); grid-template-columns: 1fr 1fr; align-items: center; gap: 55px; background: var(--paper-deep); }
 .about-people h2 { max-width: 12ch; margin: 8px 0 12px; font: 400 clamp(34px,4vw,52px)/1.05 var(--display); }

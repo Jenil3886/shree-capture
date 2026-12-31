@@ -19,8 +19,25 @@ const originalWidths: Record<string, number> = {
   'work-wedding-haldi': 1200,
 };
 
-export function bundledDimensions(src: string) {
+// These legacy originals are byte-identical to the corresponding source.
+const identicalOriginals: Readonly<Record<string, string>> = {
+  'portrait-1': 'cover-wedding',
+  'portrait-2': 'story-portrait-hero',
+  'travel-2': 'portrait-5',
+  'travel-3': 'portrait-6',
+  'travel-4': 'portrait-7',
+  'wedding-2': 'story-portrait-hero',
+  'wedding-3': 'portrait-3',
+  'wedding-4': 'portrait-4',
+};
+
+function bundledName(src: string) {
   const name = /^\/images\/([a-z0-9-]+)\.jpg$/.exec(src)?.[1];
+  return name && (identicalOriginals[name] ?? name);
+}
+
+export function bundledDimensions(src: string) {
+  const name = bundledName(src);
   const width = name && originalWidths[name];
   if (!width) return;
   const height = { 896: 1200, 1200: 896, 1264: 848, 1376: 768 }[width];
@@ -28,18 +45,31 @@ export function bundledDimensions(src: string) {
 }
 
 export function bundledPhotoVariants(src: string) {
-  const name = /^\/images\/([a-z0-9-]+)\.jpg$/.exec(src)?.[1];
+  const name = bundledName(src);
   const width = name && originalWidths[name];
   if (!width) return undefined;
   const candidates =
-    name === 'cover-wedding' ? [360, 480, 720, 840, 1080] : [360, 720, 1080];
-  return [
-    ...candidates
-      .filter((candidate) => candidate < width)
-      .map((candidate) => ({
-        width: candidate,
-        src: `/images/responsive/${name}-${candidate}.webp`,
-      })),
-    { width, src: `/images/responsive/${name}-${width}.webp` },
-  ];
+    name === 'cover-wedding'
+      ? [240, 360, 480, 720, 840, 1080]
+      : [240, 360, 480, 720, 1080];
+  return [...candidates.filter((candidate) => candidate < width), width].map(
+    (width) => ({ width, src: `/images/responsive/${name}-${width}.webp` }),
+  );
+}
+
+const heroPhotos = new Set([
+  'cover-wedding',
+  'work-wedding-baraat',
+  'work-portrait-studio',
+  'work-travel-spiti',
+  'work-wedding-haldi',
+  'story-portrait-hero',
+]);
+
+export function heroAvifSet(src: string) {
+  const name = bundledName(src);
+  if (!name || !heroPhotos.has(name)) return;
+  return [480, 720, 840, originalWidths[name]]
+    .map((width) => `/images/responsive/${name}-${width}.avif ${width}w`)
+    .join(', ');
 }

@@ -1,5 +1,7 @@
 # Shree Capture organic search and enquiry plan
 
+> Historical audit. Use [Website indexing and release](WEBSITE-INDEXING.md) for the current production origin, environment variables, and release steps.
+
 **Local release candidate · 24 December 2026**  
 The configured public origin is https://shree-capture.onrender.com. The site, API, Google accounts and social profiles were not accessed in production. No release or account change was made. This audit measures local output. It cannot establish existing index coverage, rankings, Maps presence, real-user speed, contact ownership, photo rights or lead volume.
 
@@ -65,9 +67,9 @@ Follow [eligibility](https://support.google.com/business/answer/13763036), [repr
 | Field | Existing public record to confirm |
 |---|---|
 | Website | https://shree-capture.onrender.com/ |
-| Darshan Gajera · current primary and WhatsApp | +91 99041 13173 |
+| Darshan Gajera · About page | +91 99041 13173 |
 | Prince Gajera | +91 83479 97413 |
-| Jenil Gajera | +91 63511 95084 |
+| Jenil Gajera · proposed business default, configurable in Studio | +91 63511 95084 |
 | Email | shreemukundamcapture@gmail.com |
 | Instagram | [@shreemukundamcapture](https://instagram.com/shreemukundamcapture) |
 

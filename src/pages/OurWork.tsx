@@ -22,7 +22,7 @@ export default function OurWork({ editorial = false }: { editorial?: boolean }) 
   return (
     <main id="main-content" tabIndex={-1} className={'portfolio-page flex-1' + (editorial ? ' editorial-story-index' : '')}>
       <header className="work-masthead">
-        <div className="work-masthead-image"><Photo id={collectionPhotoId(active ?? 'Wedding')} editor={false} decorative priority sizes="100vw" /></div>
+        <div className="work-masthead-image"><Photo id={collectionPhotoId(active ?? 'Wedding')} editor={false} decorative priority responsiveHero sizes="100vw" /></div>
         <div className="work-masthead-shade" aria-hidden="true" />
         <div className="page-shell">
           <p className="kicker">{editorial ? 'Behind the photographs' : 'The collected stories'}</p>

@@ -1,5 +1,7 @@
 # Shree Capture release review
 
+> Historical audit. Use [Website indexing and release](WEBSITE-INDEXING.md) for the current production origin, environment variables, and release steps.
+
 **Local production build · 24 December 2026 · https://shree-capture.onrender.com/**
 
 ## Decision

@@ -1,3 +1,4 @@
+import { outageContact, useBusinessContact } from '../components/enquiry/businessContact';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { signal, contactClick } from './events';
@@ -6,6 +7,7 @@ import { headTags, normalizePath, publicRoutes } from './metadata';
 import { isAboutPreview } from '../data/aboutStory';
 
 export default function Seo() {
+  const { contact } = useBusinessContact();
   const { pathname, search } = useLocation();
   useEffect(() => {
     const path = normalizePath(pathname);
@@ -21,12 +23,16 @@ export default function Seo() {
   }, [pathname]);
 
   useEffect(() => {
-    const tags = headTags(pathname, {
-      privateBuild: import.meta.env.BASE_URL !== '/',
-      editing: new URLSearchParams(search).get('edit') === '1',
-      aboutPreview:
-        isAboutPreview && ['/', '/about'].includes(normalizePath(pathname)),
-    });
+    const tags = headTags(
+      pathname,
+      {
+        privateBuild: import.meta.env.BASE_URL !== '/',
+        editing: new URLSearchParams(search).get('edit') === '1',
+        aboutPreview:
+          isAboutPreview && ['/', '/about'].includes(normalizePath(pathname)),
+      },
+      contact === outageContact ? undefined : contact,
+    );
     const previous = document.head.querySelectorAll('[data-site-seo]');
     const next = document.createDocumentFragment();
     for (const { tag, attributes, text } of tags) {
@@ -40,6 +46,6 @@ export default function Seo() {
     }
     previous.forEach((element) => element.remove());
     document.head.append(next);
-  }, [pathname, search]);
+  }, [pathname, search, contact]);
   return null;
 }

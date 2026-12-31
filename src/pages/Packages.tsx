@@ -20,7 +20,7 @@ import {
   createPackageEnquiryMessage,
   createWhatsAppUrl,
 } from '../components/enquiry/whatsapp';
-import { studioContacts } from '../data/contacts';
+import { useBusinessContact } from '../components/enquiry/businessContact';
 import { PackageIcon } from './PackageIcon';
 import './packages.css';
 
@@ -38,7 +38,6 @@ type PackageSummary = {
   deliverables: DeliverableSummary[];
   coverAlt?: string;
   token: string;
-  whatsapp?: string;
 };
 type PackageDetails = Omit<PackageSummary, 'coverage' | 'deliverables'> & {
   quotationUrl?: string;
@@ -173,7 +172,9 @@ function CatalogueHeader() {
       <h1 className="editorial-title">Photography packages</h1>
       <div>
         <p>
-          For a wedding in Surat, compare the hours and team for each function, then check which photographs, films and delivery dates are included. Share your dates and venues for a tailored quote.
+          For a wedding in Surat, compare the hours and team for each function,
+          then check which photographs, films and delivery dates are included.
+          Share your dates and venues for a tailored quote.
         </p>
         <Link to="/enquiry" className="package-button">
           Request a custom quotation <PackageIcon name="arrow" />
@@ -269,10 +270,12 @@ function PackageCatalogue({
 function SharedPackagePage({ category, package: item }: SharedPackage) {
   const [showQuotation, setShowQuotation] = useState(false);
   const pdf = assetUrl(item, 'pdf');
+  const { contact } = useBusinessContact();
   const whatsapp =
+    contact?.whatsapp &&
     item.quotationUrl &&
     createWhatsAppUrl(
-      item.whatsapp || studioContacts[0].phone,
+      contact.whatsapp,
       createPackageEnquiryMessage(
         item.name,
         item.quotationUrl,

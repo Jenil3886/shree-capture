@@ -1,39 +1,39 @@
-import {
-  formatPhone,
-  studioContacts,
-  studioEmail,
-  studioInstagram,
-} from '../../data/contacts';
+import { outageContact, useBusinessContact } from './businessContact';
+import { formatPhone, studioInstagram } from '../../data/contacts';
 import EnquiryIcon from './EnquiryIcon';
 
-const studio = studioContacts[0];
-const channels = [
-  {
-    icon: 'phone',
-    label: 'Call the studio',
-    href: 'tel:+' + studio.phone,
-    detail: formatPhone(studio.phone),
-  },
-  {
-    icon: 'chat',
-    label: 'WhatsApp',
-    href: 'https://wa.me/' + studio.phone,
-    external: true,
-  },
-  {
-    icon: 'mail',
-    label: 'Email',
-    href: 'mailto:' + studioEmail,
-  },
-  {
-    icon: 'instagram',
-    label: 'Instagram',
-    href: studioInstagram.url,
-    external: true,
-  },
-] as const;
-
 export default function DirectContact() {
+  const { contact, refresh } = useBusinessContact();
+  const channels = [
+    ...(contact
+      ? ([
+          {
+            icon: 'phone',
+            label: 'Call the studio',
+            href: 'tel:+' + contact.calling,
+            detail: formatPhone(contact.calling),
+          },
+          ...(contact.whatsapp
+            ? ([
+                {
+                  icon: 'chat',
+                  label: 'WhatsApp',
+                  href: 'https://wa.me/' + contact.whatsapp,
+                  external: true,
+                },
+              ] as const)
+            : []),
+          { icon: 'mail', label: 'Email', href: 'mailto:' + contact.email },
+        ] as const)
+      : []),
+    {
+      icon: 'instagram',
+      label: 'Instagram',
+      href: studioInstagram.url,
+      external: true,
+    },
+  ] as const;
+
   return (
     <aside className="enquiry-direct" aria-labelledby="enquiry-direct-title">
       <h2 id="enquiry-direct-title">Contact us directly</h2>
@@ -61,6 +61,18 @@ export default function DirectContact() {
           </li>
         ))}
       </ul>
+      {contact === outageContact && (
+        <div role="status" className="enquiry-submit-note">
+          Showing backup contact details.{' '}
+          <button
+            type="button"
+            className="enquiry-text-button"
+            onClick={refresh}
+          >
+            Retry contact lookup
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

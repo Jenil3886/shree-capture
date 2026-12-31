@@ -55,6 +55,7 @@ export function prerender(): Plugin {
       try {
         await build({
           configFile: false,
+          define: config.define,
           root: config.root,
           mode: config.mode,
           envDir: config.envDir,
@@ -73,6 +74,7 @@ export function prerender(): Plugin {
           publicRoutes,
           sharedPackages,
           sitemapUrls,
+          siteIndexable,
           sitemapImages,
         } = (await import(
           pathToFileURL(resolve(scratch, 'render.mjs')).href
@@ -85,6 +87,7 @@ export function prerender(): Plugin {
           publicRoutes: string[];
           sitemapImages(url: string): string[];
           sitemapUrls(): string[];
+          siteIndexable: boolean;
         };
         for (const path of [
           ...publicRoutes,
@@ -121,13 +124,35 @@ export function prerender(): Plugin {
                 : hint;
             },
           );
+          // React suppresses image hints inside <picture>. Preload only the
+          // preferred format, using the browser's exact source selection.
+          const source = body.match(
+            /<source type="image\/avif" srcSet="([^"]+)" sizes="([^"]+)"\s*\/>/,
+          );
+          if (source) {
+            lead.push(
+              `<link rel="preload" as="image" type="image/avif" imageSrcSet="${source[1]}" imageSizes="${source[2]}" fetchpriority="high">`,
+            );
+          }
           const head = [...lead, page.head].join('\n    ');
-          const html = template
+          // Discover the main stylesheet before the metadata graph and scripts.
+          const stylesheet =
+            template.match(/<link rel="stylesheet"[^>]+>/)?.[0] ?? '';
+          // On photo-led pages the brand mark is already present in the
+          // initial header. Reserve the early image preload for the hero.
+          const shell = source
+            ? template.replace(
+                '<link rel="preload" as="image" href="/brand/header-wordmark.webp"',
+                '<link rel="preload" as="image" fetchpriority="low" href="/brand/header-wordmark.webp"',
+              )
+            : template;
+          const html = shell
+            .replace(stylesheet, '')
             .replace(
               '</head>',
               () => [...css, ...preloads].join('\n    ') + '\n  </head>',
             )
-            .replace(headMarker, () => head)
+            .replace(headMarker, () => stylesheet + '\n    ' + head)
             .replace(
               rootMarker,
               () => `<div id="root" data-prerendered="${path}">${body}</div>`,
@@ -162,7 +187,9 @@ export function prerender(): Plugin {
             'User-agent: *',
             'Allow: /',
             '',
-            `Sitemap: ${new URL('/sitemap.xml', sitemapUrls()[0])}`,
+            ...(siteIndexable
+              ? [`Sitemap: ${new URL('/sitemap.xml', sitemapUrls()[0])}`]
+              : []),
             '',
           ].join('\n'),
         );

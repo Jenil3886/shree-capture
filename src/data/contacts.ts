@@ -11,6 +11,7 @@ export const studioContacts = [
   { id: 'jenil', name: 'Jenil Gajera', phone: '916351195084' },
 ] as const;
 export type StudioContact = (typeof studioContacts)[number];
-export function formatPhone(phone: StudioContact['phone']) {
+export function formatPhone(phone: string) {
+  if (!/^91\d{10}$/.test(phone)) return "+" + phone;
   return `+${phone.slice(0, 2)} ${phone.slice(2, 7)} ${phone.slice(7)}`;
 }

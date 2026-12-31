@@ -1,10 +1,10 @@
 # Built public metadata
 
-Each path is the canonical and Open Graph URL relative to https://shree-capture.onrender.com. Titles and descriptions also supply the Open Graph and Twitter cards. Each page allows indexing, following links and large image previews. All have Organization, WebSite and ImageObject. Non-root documents have breadcrumbs. Stories add Article. The homepage and two service routes include Service.
+Each path is the canonical and Open Graph URL relative to https://shreecapture.onrender.com. Titles and descriptions also supply the Open Graph and Twitter cards. Each production page allows indexing, following links and large image previews. The staging copies use noindex and keep the production canonical. Each graph has Organization / LocalBusiness, WebSite, WebPage, an ImageObject and the three founding Persons. Non-root documents have breadcrumbs. Stories add Article. The homepage and two service routes include Service.
 
 | Path | Title | Description | Social image |
 |---|---|---|---|
-| / | Photography & Cinematography Studio in Surat &#124; Shree Capture | Three brothers behind Shree Capture photograph weddings and portraits and create cinematic films in Surat, Gujarat. Explore our work and enquire about your date. | /images/hero-bride-father.jpg |
+| / | Wedding Photography & Cinematography in Surat &#124; Shree Capture | Three brothers behind Shree Capture photograph weddings and portraits and create cinematic films in Surat, Gujarat. Explore our work and enquire about your date. | /images/hero-bride-father.jpg |
 | /work | Wedding & Portrait Photography Portfolio &#124; Shree Capture | Explore Shree Capture’s portfolio of Indian weddings, portraits and travel photography. Browse by collection and view the galleries. | /images/cover-wedding.jpg |
 | /stories | Wedding, Portrait & Travel Photo Stories &#124; Shree Capture | Read the stories behind Shree Capture’s photographs, from evening pheras in Udaipur to quiet portraits and journeys across India. | /images/cover-travel.jpg |
 | /about | About the Three Brothers Behind Our Surat Studio &#124; Shree Capture | Meet Shree Capture, a photography and cinematography studio founded by three brothers serving Surat, Gujarat. Discover how we approach family celebrations. | /images/hero-bride-father.jpg |

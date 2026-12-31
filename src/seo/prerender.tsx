@@ -9,6 +9,7 @@ export {
   privateLogin,
   publicRoutes,
   sharedPackages,
+  siteIndexable,
   sitemapUrls,
 } from './metadata';
 

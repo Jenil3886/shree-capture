@@ -160,11 +160,27 @@ test(
       await cdp.send(
         'Network.setBlockedURLs',
         {
-          urls: ['*shree-capture-api.onrender.com/api/*'],
+          urls: [
+            '*shree-capture-api.onrender.com/api/*',
+            '*shreecapture-api.onrender.com/api/*',
+          ],
         },
         sessionId,
       );
       const siteOrigin = new URL(siteUrl).origin;
+      await cdp.send(
+        'Page.addScriptToEvaluateOnNewDocument',
+        {
+          source: `{
+          const original = window.fetch.bind(window);
+          window.fetch = (input,...options) => String(input).endsWith('/enquiries/contact')
+            ? Promise.resolve(Response.json({calling:'916351195084',whatsapp:'916351195084',email:'info@example.test',
+                template:'Hello Shree Capture,\\nName: {customerName}\\nEvent: {eventType}\\nLocation: {location}\\nEvent Date: {eventDate}'}))
+            : original(input,...options);
+        }`,
+        },
+        sessionId,
+      );
       await cdp.send(
         'Emulation.setDeviceMetricsOverride',
         {
@@ -1112,12 +1128,61 @@ test(
         ),
         'Mobile Audit',
       );
-      await evaluate(
-        `document.querySelector('input[name="recipient"][value="jenil"]').click()`,
+      assert.equal(
+        await evaluate('document.querySelectorAll("[name=recipient]").length'),
+        0,
       );
+      // Retry contact retrieval independently of the failed submission.
+      await evaluate(`(() => {
+        const original = window.fetch;
+        window.contactMode = 'down';
+        window.fetch = (input, ...options) => {
+          if (!String(input).endsWith('/enquiries/contact') || window.contactMode === 'live')
+            return original(input,...options);
+          return Promise.resolve(window.contactMode === 'down'
+            ? new Response('', {status:503})
+            : Response.json({calling:'919000000042', whatsapp:'919000000043', email:'updated@example.test'}));
+        };
+        window.dispatchEvent(new Event('online'));
+      })()`);
+      await waitFor(
+        'Boolean(document.querySelector(".enquiry-direct button"))',
+        'backup channels available',
+      );
+      assert.match(
+        await evaluate(
+          `document.querySelector('.enquiry-direct a[href^="tel:"]').href`,
+        ),
+        /^tel:\+[1-9]\d{7,14}$/,
+      );
+      assert.equal(
+        await evaluate(
+          `document.querySelectorAll('a[href^="https://wa.me/"]').length`,
+        ),
+        0,
+      );
+      await evaluate(
+        `window.contactMode='disabled';document.querySelector('.enquiry-direct button').click()`,
+      );
+      await waitFor(
+        `Boolean(document.querySelector('.footer-contact a[href="tel:+919000000042"]'))`,
+        'updated number after retry',
+      );
+      assert.equal(
+        await evaluate(
+          `document.querySelectorAll('a[href^="https://wa.me/"]').length`,
+        ),
+        0,
+      );
+      assert.equal(await evaluate('window.enquiryAttempts'), 1);
+      assert.equal(
+        await evaluate('document.querySelector("#enquiry-name").value'),
+        'Mobile Audit',
+      );
+      await evaluate("window.contactMode='live'");
       await evaluate('document.querySelector(".enquiry-form").requestSubmit()');
       await waitFor(
-        'document.querySelector(".enquiry-form .form-submit")?.textContent.includes("Enquiry saved")',
+        'document.querySelector(".enquiry-form .form-submit")?.textContent.includes("Chat on WhatsApp")',
         'enquiry success with WhatsApp action',
       );
       const result = await evaluate(`(() => {
@@ -1125,7 +1190,7 @@ test(
         return {
           phone: link.pathname,
           message: link.searchParams.get('text'),
-          collapsed: !document.querySelector('.enquiry-message').open,
+          replaced: !document.querySelector('.enquiry-fields') && document.querySelector('.enquiry-confirmation h2').textContent==='Thank you for reaching out!',
           payloads: window.enquiryPayloads,
         };
       })()`);
@@ -1148,18 +1213,15 @@ test(
         ]);
       }
       assert.equal(result.phone, '/916351195084');
-      assert.match(result.message, /^Hello Jenil,/);
+      assert.match(result.message, /^Hello Shree Capture,/);
       assert.match(result.message, /Mobile Audit/);
-      assert.match(
-        result.message,
-        /Event or service:\* Ring Ceremony \/ family portraits/,
-      );
+      assert.match(result.message, /Event: Ring Ceremony \/ family portraits/);
       assert.equal(
         result.payloads[1].category,
         'Ring Ceremony / family portraits',
       );
-      assert.doesNotMatch(result.message, /Preferred Date/);
-      assert.equal(result.collapsed, true);
+      assert.doesNotMatch(result.message, /Event Date|Preferred Date/);
+      assert.equal(result.replaced, true);
       assert.equal(result.payloads.length, 2);
       assert.deepEqual(result.payloads[0], result.payloads[1]);
       assert.equal(result.payloads[1].date, '');

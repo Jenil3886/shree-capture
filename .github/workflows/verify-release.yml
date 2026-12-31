@@ -25,10 +25,21 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
         env:
-          VITE_API_BASE_URL: https://shree-capture-api.onrender.com/api
-          RENDER_EXTERNAL_HOSTNAME: shree-capture.onrender.com
+          VITE_API_BASE_URL: https://shreecapture-api.onrender.com/api
+          RENDER_EXTERNAL_HOSTNAME: shreecapture.onrender.com
+          VITE_SITE_ENV: production
           RENDER_GIT_COMMIT: ${{ github.sha }}
       - run: npm run test:seo
+      - name: Verify staging indexing protection
+        env:
+          RENDER_EXTERNAL_HOSTNAME: shree-capture.onrender.com
+          RENDER_GIT_COMMIT: ${{ github.sha }}
+          VITE_SITE_ENV: staging
+          VITE_API_BASE_URL: https://shree-capture-api.onrender.com/api
+        run: |
+          staging_dist="$(mktemp -d)"
+          npm run build -- --outDir "$staging_dist"
+          SEO_STAGING_DIST="$staging_dist" npm run test:seo
       - name: Verify navigation against the production build
         env:
           CHROME_BIN: /usr/bin/google-chrome

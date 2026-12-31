@@ -1,3 +1,4 @@
+import ContactProvider from './components/enquiry/ContactProvider';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import PageEffects from './components/layout/PageEffects';
 import SiteHeader from './components/layout/SiteHeader';
@@ -55,34 +56,36 @@ export default function App() {
     import.meta.env.DEV && pathname.startsWith('/__concepts/');
   return (
     <StudioProvider>
-      <Seo />
-      <div
-        className={`public-workspace flex min-h-screen flex-col ${pathname === '/' ? 'is-home' : ''} ${isConceptPreview ? 'is-concept-preview' : ''}`}
-      >
-        {!isConceptPreview && <SiteHeader />}
-        {!isConceptPreview && !packagesPage && <StudioToolbar />}
-        <RouteErrorBoundary path={pathname}>
-          <Suspense
-            fallback={
-              <main
-                id="main-content"
-                className="page-shell flex-1 py-12"
-                role="status"
-              >
-                Loading page…
-              </main>
-            }
-          >
-            <Routes>
-              {publicPageRoutes.map(({ path, element }) => (
-                <Route key={path} path={path} element={element} />
-              ))}
-            </Routes>
-            {!isConceptPreview && <PageEffects />}
-          </Suspense>
-        </RouteErrorBoundary>
-        {!isConceptPreview && <SiteFooter />}
-      </div>
+      <ContactProvider>
+        <Seo />
+        <div
+          className={`public-workspace flex min-h-screen flex-col ${pathname === '/' ? 'is-home' : ''} ${isConceptPreview ? 'is-concept-preview' : ''}`}
+        >
+          {!isConceptPreview && <SiteHeader />}
+          {!isConceptPreview && !packagesPage && <StudioToolbar />}
+          <RouteErrorBoundary path={pathname}>
+            <Suspense
+              fallback={
+                <main
+                  id="main-content"
+                  className="page-shell flex-1 py-12"
+                  role="status"
+                >
+                  Loading page…
+                </main>
+              }
+            >
+              <Routes>
+                {publicPageRoutes.map(({ path, element }) => (
+                  <Route key={path} path={path} element={element} />
+                ))}
+              </Routes>
+              {!isConceptPreview && <PageEffects />}
+            </Suspense>
+          </RouteErrorBoundary>
+          {!isConceptPreview && <SiteFooter />}
+        </div>
+      </ContactProvider>
     </StudioProvider>
   );
 }

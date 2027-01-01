@@ -70,6 +70,18 @@
   font: 400 clamp(23px, 2.4vw, 32px)/1.1 var(--display);
 }
 
+.enquiry-direct h2 {
+  margin-bottom: 7px;
+  font-size: clamp(22px, 2vw, 27px);
+}
+
+.enquiry-direct-intro {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .enquiry-channel-icon,
 .enquiry-success-icon {
   color: var(--gold-ink);
@@ -220,7 +232,6 @@
 }
 
 .enquiry-direct ul {
-  min-height: 248px;
   margin: 0;
 }
 
@@ -230,17 +241,25 @@
 
 .enquiry-direct a {
   display: grid;
-  min-height: 56px;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 64px;
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 10px 0;
+  gap: 13px;
+  padding: 12px 3px;
+  transition:
+    color 160ms ease,
+    padding-inline 160ms ease;
 }
 
-.enquiry-direct a:hover strong {
+.enquiry-direct a:hover {
   color: var(--gold-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  padding-inline: 7px;
+}
+
+.enquiry-direct a:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--gold-ink);
+  outline-offset: 2px;
 }
 
 .enquiry-direct strong,
@@ -260,13 +279,13 @@
   font-size: 12px;
 }
 
-.enquiry-channel-arrow {
+.enquiry-channel-icon {
   color: var(--gold-ink);
 }
 
-.enquiry-channel-arrow svg {
-  width: 15px;
-  height: 15px;
+.enquiry-channel-icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 @media (max-width: 767px) {

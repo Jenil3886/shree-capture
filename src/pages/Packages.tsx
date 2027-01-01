@@ -22,6 +22,8 @@ import {
 } from '../components/enquiry/whatsapp';
 import { useBusinessContact } from '../components/enquiry/businessContact';
 import { PackageIcon } from './PackageIcon';
+import { firstLink, section, useEntry } from '../cms/content';
+import Photo from '../cms/PlacementPhoto';
 import './packages.css';
 
 const QuotationPreview = lazy(() => import('./QuotationPreview'));
@@ -167,18 +169,25 @@ function PackageCard({
 }
 
 function CatalogueHeader() {
+  const entry = useEntry('packages');
+  const hero = section(entry, 'hero');
+  const cta = firstLink(hero);
   return (
     <header className="package-catalogue-header">
-      <h1 className="editorial-title">Photography packages</h1>
+      <h1 className="editorial-title">
+        {entry?.body.heading ?? 'Photography packages'}
+      </h1>
       <div>
         <p>
-          For a wedding in Surat, compare the hours and team for each function,
-          then check which photographs, films and delivery dates are included.
-          Share your dates and venues for a tailored quote.
+          {entry?.body.description ??
+            'For a wedding in Surat, compare the hours and team for each function, then check which photographs, films and delivery dates are included. Share your dates and venues for a tailored quote.'}
         </p>
-        <Link to="/enquiry" className="package-button">
-          Request a custom quotation <PackageIcon name="arrow" />
-        </Link>
+        {(!entry || cta) && (
+          <Link to={cta?.to ?? '/enquiry'} className="package-button">
+            {cta?.label ?? 'Request a custom quotation'}{' '}
+            <PackageIcon name="arrow" />
+          </Link>
+        )}
       </div>
     </header>
   );
@@ -604,6 +613,9 @@ function QuotationDialog({
 }
 
 export default function Packages({ shared = false }: { shared?: boolean }) {
+  const entry = useEntry('packages');
+  const cover = section(entry, 'hero')?.media;
+  const explanation = section(entry, 'explanation');
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
     browserSnapshot,
@@ -677,6 +689,25 @@ export default function Packages({ shared = false }: { shared?: boolean }) {
       }
     >
       {!shared && <CatalogueHeader />}
+      {!shared && !!cover?.length && (
+        <figure className="package-editorial-cover">
+          <Photo
+            id={cover[0].id}
+            entry={entry}
+            references={cover}
+            sizes="(max-width: 767px) 90vw, 65vw"
+          />
+          {cover[0].caption && <figcaption>{cover[0].caption}</figcaption>}
+        </figure>
+      )}
+      {!shared && explanation && (
+        <section className="package-state">
+          {explanation.heading && <h2>{explanation.heading}</h2>}
+          {explanation.paragraphs?.map((paragraph, index) => (
+            <p key={index}>{paragraph}</p>
+          ))}
+        </section>
+      )}
       {shared && !view?.data && (
         <h1 className="editorial-title package-state-title">
           Photography quotation

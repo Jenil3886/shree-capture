@@ -4,6 +4,7 @@ import { StaticRouter } from 'react-router-dom';
 import App from '../App';
 import { pageFor } from '../routes';
 import { headTags } from './metadata';
+import { CmsProvider, seoFor, type Content } from '../cms/content';
 
 export {
   privateLogin,
@@ -27,10 +28,10 @@ function escapeHtml(value: string) {
   );
 }
 
-export async function render(path: string) {
+export async function render(path: string, content?: Content) {
   const page = pageFor(path);
   await page?.preload();
-  const head = headTags(path)
+  const head = headTags(path, {}, content?.identity, seoFor(content, path))
     .map(({ tag, attributes, text }) => {
       const attrs = Object.entries(attributes ?? {})
         .map(([name, value]) => ` ${name}="${escapeHtml(value)}"`)
@@ -46,7 +47,9 @@ export async function render(path: string) {
     entry: page?.entry,
     body: renderToString(
       <StaticRouter location={path}>
-        <App />
+        <CmsProvider content={content}>
+          <App />
+        </CmsProvider>
       </StaticRouter>,
     ),
   };

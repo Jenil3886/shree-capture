@@ -1,14 +1,16 @@
 import { signal } from '../../seo/events';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { postJson, studioApi } from '../studio/api';
 import { useBusinessContact } from './businessContact';
 import type { ShootDetails } from './whatsapp';
 import { createEnquiryMessage, createWhatsAppUrl } from './whatsapp';
 import EnquiryIcon from './EnquiryIcon';
+import { useSiteContent, type Copy } from '../../cms/content';
 
 type Props = {
   suggestedEvent?: string;
   story?: string;
+  copy?: Copy;
 };
 
 const initialFields = {
@@ -54,10 +56,16 @@ const fieldDefinitions = [
 type FieldName = keyof typeof initialFields;
 type Errors = Partial<Record<FieldName, string>>;
 
-export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
+export default function EnquiryForm({
+  suggestedEvent = '',
+  story,
+  copy,
+}: Props) {
   const [fields, setFields] = useState(initialFields);
   const { contact, refresh, refreshing } = useBusinessContact();
+  const { preview } = useSiteContent();
   const pending = useRef(false);
+  const formElement = useRef<HTMLFormElement>(null);
   const confirmationHeading = useRef<HTMLDivElement>(null);
   const requests = useRef(new Map<string, string>());
   const [submitting, setSubmitting] = useState(false);
@@ -72,10 +80,8 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
     if (confirmation) confirmationHeading.current?.focus();
   }, [confirmation]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(form: HTMLFormElement) {
     if (pending.current || confirmation) return;
-    const form = event.currentTarget;
     const details = {
       category: (fields.planning ?? suggestedEvent).trim(),
       story,
@@ -103,6 +109,10 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
       requestAnimationFrame(() =>
         (form.elements.namedItem(first) as HTMLElement | null)?.focus(),
       );
+      return;
+    }
+    if (preview) {
+      setConfirmation(details);
       return;
     }
 
@@ -143,8 +153,12 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
 
   return (
     <form
+      ref={formElement}
       noValidate
-      onSubmit={submit}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit(event.currentTarget);
+      }}
       className="enquiry-form"
       aria-busy={submitting}
     >
@@ -230,13 +244,13 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
               <span className="enquiry-success-icon">
                 <EnquiryIcon name="check" />
               </span>
-              <h2>Thank you for reaching out!</h2>
+              <h2>{copy?.successHeading ?? 'Thank you for reaching out!'}</h2>
               <p>
-                We've received your enquiry. Our team will get in touch with you
-                shortly.
+                {copy?.successMessage ??
+                  "We've received your enquiry. Our team will get in touch with you shortly."}
               </p>
             </div>
-            {contact?.whatsapp && message && (
+            {!preview && contact?.whatsapp && message && (
               <>
                 <p>Want to discuss your plans right away?</p>
                 <a
@@ -253,17 +267,27 @@ export default function EnquiryForm({ suggestedEvent = '', story }: Props) {
         ) : (
           <>
             <button
-              type="submit"
+              type={preview ? 'button' : 'submit'}
+              onClick={
+                preview
+                  ? () => {
+                      if (formElement.current) void submit(formElement.current);
+                    }
+                  : undefined
+              }
               disabled={submitting}
               className="primary-action enquiry-submit"
             >
-              {submitting ? 'Sending enquiry…' : 'Send Enquiry'}
+              {submitting
+                ? 'Sending enquiry…'
+                : (copy?.button ?? 'Send Enquiry')}
               {!submitting && <EnquiryIcon name="arrow" />}
             </button>
             <p className="enquiry-submit-note" role="status">
               {submitting
                 ? 'Saving your details with the studio.'
-                : 'Our team will get in touch with you shortly.'}
+                : (copy?.instructions ??
+                  'Our team will get in touch with you shortly.')}
             </p>
           </>
         )}

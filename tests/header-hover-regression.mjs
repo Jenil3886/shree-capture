@@ -1132,10 +1132,15 @@ test(
         await evaluate('document.querySelectorAll("[name=recipient]").length'),
         0,
       );
-      // Retry contact retrieval independently of the failed submission.
+      // A failed lookup with no approved backup removes the unverified contact
+      // channels without interrupting the draft. Simulate the focus throttle
+      // without depending on wall-clock delays in the suite.
       await evaluate(`(() => {
         const original = window.fetch;
+        const now = Date.now.bind(Date);
         window.contactMode = 'down';
+        window.contactClockOffset = 16000;
+        Date.now = () => now() + window.contactClockOffset;
         window.fetch = (input, ...options) => {
           if (!String(input).endsWith('/enquiries/contact') || window.contactMode === 'live')
             return original(input,...options);
@@ -1146,14 +1151,14 @@ test(
         window.dispatchEvent(new Event('online'));
       })()`);
       await waitFor(
-        'Boolean(document.querySelector(".enquiry-direct button"))',
-        'backup channels available',
+        `!document.querySelector('.footer-contact a[href^="tel:"]')`,
+        'unverified calling destination suppressed',
       );
-      assert.match(
+      assert.equal(
         await evaluate(
-          `document.querySelector('.enquiry-direct a[href^="tel:"]').href`,
+          'document.querySelectorAll(".enquiry-direct button").length',
         ),
-        /^tel:\+[1-9]\d{7,14}$/,
+        0,
       );
       assert.equal(
         await evaluate(
@@ -1162,11 +1167,11 @@ test(
         0,
       );
       await evaluate(
-        `window.contactMode='disabled';document.querySelector('.enquiry-direct button').click()`,
+        `window.contactMode='disabled'; window.contactClockOffset += 16000; window.dispatchEvent(new Event('focus'))`,
       );
       await waitFor(
         `Boolean(document.querySelector('.footer-contact a[href="tel:+919000000042"]'))`,
-        'updated number after retry',
+        'updated number after focus retry',
       );
       assert.equal(
         await evaluate(

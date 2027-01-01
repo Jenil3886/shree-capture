@@ -1,7 +1,7 @@
 import { services } from '../data/services';
 import { bundledDimensions } from '../data/photoVariants';
 import { approvedAboutStory } from '../data/aboutStory';
-import { studioInstagram, studioName } from '../data/contacts';
+import { studioName } from '../data/contacts';
 import {
   photoPlacements,
   storyCoverId,
@@ -96,8 +96,36 @@ export function normalizePath(path: string) {
 
 export function headTags(
   pathname: string,
-  { privateBuild = false, editing = false, aboutPreview = false } = {},
-  contact?: { calling: string; email: string },
+  {
+    privateBuild = false,
+    editing = false,
+    aboutPreview = false,
+    preview = false,
+  } = {},
+  contact?: {
+    calling?: string;
+    email?: string;
+    version?: 2;
+    socials?: Record<string, string>;
+    name?: string;
+    socialImage?: string;
+    description?: string;
+    address?: string;
+    locality?: string;
+    region?: string;
+    country?: string;
+    serviceLocations?: string[];
+    logo?: string;
+    foundingYear?: number;
+  },
+  overrides?: {
+    title: string;
+    description: string;
+    socialTitle?: string;
+    socialDescription?: string;
+    noindex?: boolean;
+    image?: { src: string; alt: string; width?: number; height?: number };
+  },
 ): HeadTag[] {
   const path = normalizePath(pathname);
   const login = path === privateLogin;
@@ -107,7 +135,14 @@ export function headTags(
     ? { ...service, image: photoPlacements[storyCoverId(service.featured)] }
     : Object.hasOwn(pages, path)
       ? pages[path as keyof typeof pages]
-      : undefined;
+      : overrides
+        ? {
+            title: overrides.title,
+            description: overrides.description,
+            label: overrides.title,
+            image: pages['/'].image,
+          }
+        : undefined;
   const meta = (name: string, content: string): HeadTag => ({
     tag: 'meta',
     attributes: { name, content },
@@ -116,7 +151,7 @@ export function headTags(
     tag: 'title',
     text: description + ' | ' + studioName,
   });
-  if (aboutPreview) {
+  if (aboutPreview || preview) {
     return [title('About Story Preview'), meta('robots', 'noindex, nofollow')];
   }
   if (path === sharedPackages) {
@@ -135,17 +170,25 @@ export function headTags(
     ];
   }
 
-  const description = story
-    ? story.description + ' Photographed in ' + story.location + '.'
-    : page!.description;
+  const description =
+    overrides?.description ??
+    (story
+      ? story.description + ' Photographed in ' + story.location + '.'
+      : page!.description);
   const heading = story ? story.title + ' · ' + story.location : page!.title;
-  const image = story
-    ? story.gallery[0]
-      ? photoPlacements[galleryPhotoId(story.slug, story.gallery[0].id)]
-      : photoPlacements[storyCoverId(story.slug)]
-    : page!.image;
+  const pageTitle = overrides?.title ?? heading + ' | ' + studioName;
+  const image =
+    overrides?.image ??
+    (story
+      ? story.gallery[0]
+        ? photoPlacements[galleryPhotoId(story.slug, story.gallery[0].id)]
+        : photoPlacements[storyCoverId(story.slug)]
+      : page!.image);
   const canonical = absolute(path);
-  const dimensions = bundledDimensions(image.src);
+  const dimensions =
+    overrides?.image?.width && overrides.image.height
+      ? { width: overrides.image.width, height: overrides.image.height }
+      : bundledDimensions(image.src);
   const pixels = (value: number) => ({
     '@type': 'QuantitativeValue',
     value,
@@ -160,31 +203,34 @@ export function headTags(
       ? { width: pixels(dimensions.width), height: pixels(dimensions.height) }
       : {}),
   };
-  const areaServed = {
-    '@type': 'City',
-    name: 'Surat',
-    containedInPlace: { '@type': 'State', name: 'Gujarat' },
-  };
+  const areaServed = contact?.serviceLocations?.length
+    ? contact.serviceLocations.map((name) => ({ '@type': 'Place', name }))
+    : {
+        '@type': 'City',
+        name: 'Surat',
+        containedInPlace: { '@type': 'State', name: 'Gujarat' },
+      };
   const business = {
     '@type': ['Organization', 'LocalBusiness'],
     '@id': organization,
-    name: studioName,
-    description: pages['/'].description,
+    name: contact?.name ?? studioName,
+    description: contact?.description ?? pages['/'].description,
 
     url: absolute('/'),
-    logo: absolute('/brand/shree-capture-dark.png'),
+    logo: absolute(contact?.logo ?? '/brand/shree-capture-dark.png'),
 
-    foundingDate: '2026',
+    foundingDate: String(contact?.foundingYear ?? 2026),
     address: {
       '@type': 'PostalAddress',
-      addressLocality: 'Surat',
-      addressRegion: 'Gujarat',
-      addressCountry: 'IN',
+      ...(contact?.address && { streetAddress: contact.address }),
+      addressLocality: contact?.locality ?? 'Surat',
+      addressRegion: contact?.region ?? 'Gujarat',
+      addressCountry: contact?.country ?? 'IN',
     },
     founder: founders.map((person) => ({ '@id': person['@id'] })),
-    ...(contact && {
+    ...(contact?.email && { email: contact.email }),
+    ...(contact?.calling && {
       telephone: '+' + contact.calling,
-      email: contact.email,
       contactPoint: [
         {
           '@type': 'ContactPoint',
@@ -193,7 +239,9 @@ export function headTags(
         },
       ],
     }),
-    sameAs: [studioInstagram.url],
+    ...(contact?.socials && {
+      sameAs: Object.values(contact.socials).filter(Boolean),
+    }),
     areaServed,
   };
   const graph: object[] = [
@@ -211,7 +259,7 @@ export function headTags(
       '@type': 'WebPage',
       '@id': canonical + '#webpage',
       url: canonical,
-      name: heading,
+      name: overrides?.title ?? heading,
       description,
       isPartOf: { '@id': website },
       primaryImageOfPage: { '@id': photo['@id'] },
@@ -219,7 +267,17 @@ export function headTags(
       ...(path !== '/' && { breadcrumb: { '@id': canonical + '#breadcrumb' } }),
     },
   ];
-  if (service || path === '/') {
+  if (overrides && path.startsWith('/services/')) {
+    graph.push({
+      '@type': 'Service',
+      '@id': canonical + '#service',
+      name: pageTitle,
+      url: canonical,
+      description,
+      provider: { '@id': organization },
+      areaServed,
+    });
+  } else if (service || path === '/') {
     for (const item of service ? [service] : services) {
       graph.push({
         '@type': 'Service',
@@ -247,10 +305,10 @@ export function headTags(
   if (path !== '/') {
     const crumbs = [
       ['Home', '/'],
-      ...(story
+      ...(story || path.startsWith('/story/')
         ? [
             ['Stories', '/stories'],
-            [story.title, path],
+            [overrides?.title ?? story!.title, path],
           ]
         : [[page!.label, path]]),
     ];
@@ -265,10 +323,10 @@ export function headTags(
       })),
     });
   }
-  if (story) {
+  if (story || path.startsWith('/story/')) {
     graph.push({
       '@type': 'Article',
-      headline: story.title,
+      headline: overrides?.title ?? story!.title,
       description,
       '@id': canonical + '#article',
       mainEntityOfPage: { '@id': canonical + '#webpage' },
@@ -286,37 +344,58 @@ export function headTags(
     ['msvalidate.01', import.meta.env.VITE_BING_SITE_VERIFICATION],
   ];
   return [
-    title(heading),
+    { tag: 'title', text: pageTitle },
     meta('description', description),
     meta(
       'robots',
-      siteIndexable
+      siteIndexable && !overrides?.noindex
         ? 'index, follow, max-image-preview:large'
         : 'noindex, nofollow',
     ),
     { tag: 'link', attributes: { rel: 'canonical', href: canonical } },
-    property('og:type', story ? 'article' : 'website'),
+    property(
+      'og:type',
+      story || path.startsWith('/story/') ? 'article' : 'website',
+    ),
     property('og:site_name', studioName),
     property('og:locale', 'en_IN'),
-    property('og:title', heading + ' | ' + studioName),
-    property('og:description', description),
+    property('og:title', overrides?.socialTitle ?? pageTitle),
+    property('og:description', overrides?.socialDescription ?? description),
     property('og:url', canonical),
-    property('og:image', photo.contentUrl),
+    property(
+      'og:image',
+      overrides?.image
+        ? photo.contentUrl
+        : contact?.socialImage
+          ? absolute(contact.socialImage)
+          : photo.contentUrl,
+    ),
     property('og:image:alt', image.alt),
-    ...(photo.width && photo.height
+    ...((overrides?.image || !contact?.socialImage) &&
+    photo.width &&
+    photo.height
       ? [
           property('og:image:width', String(photo.width.value)),
           property('og:image:height', String(photo.height.value)),
         ]
       : []),
     meta('twitter:card', 'summary_large_image'),
-    meta('twitter:title', heading + ' | ' + studioName),
-    meta('twitter:description', description),
-    meta('twitter:image', photo.contentUrl),
+    meta('twitter:title', overrides?.socialTitle ?? pageTitle),
+    meta('twitter:description', overrides?.socialDescription ?? description),
+    meta(
+      'twitter:image',
+      overrides?.image
+        ? photo.contentUrl
+        : contact?.socialImage
+          ? absolute(contact.socialImage)
+          : photo.contentUrl,
+    ),
     meta('twitter:image:alt', image.alt),
     ...(siteIndexable && path === '/'
       ? verification.flatMap(([key, value]) =>
-          value ? [meta(key, value)] : [],
+          value && /^[A-Za-z0-9_-]{1,256}$/.test(value)
+            ? [meta(key, value)]
+            : [],
         )
       : []),
     {

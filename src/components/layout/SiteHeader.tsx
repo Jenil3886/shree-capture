@@ -1,9 +1,11 @@
+import { useBusinessContact } from '../enquiry/businessContact';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { preloadPage } from '../../routes';
 import { studioName } from '../../data/contacts';
+import { links, section, useEntry, useSiteContent } from '../../cms/content';
 
-const navigation = [
+const bundledNavigation = [
   { label: 'Home', to: '/' },
   { label: 'Portfolio', to: '/work' },
   { label: 'About', to: '/#about' },
@@ -37,20 +39,31 @@ function warmLink(
 }
 
 function Brand() {
+  const { contact } = useBusinessContact();
+  const { content } = useSiteContent();
+  const name = contact?.name ?? content?.identity?.name ?? studioName;
   return (
-    <Link to="/" aria-label={`${studioName} home`} className="brand-link">
+    <Link to="/" aria-label={`${name} home`} className="brand-link">
       <img
         className="header-wordmark"
-        src="/brand/header-wordmark.webp"
+        src={
+          contact?.logo ??
+          content?.identity?.logo ??
+          '/brand/header-wordmark.webp'
+        }
         width="450"
         height="126"
-        alt={studioName}
+        alt={name}
       />
     </Link>
   );
 }
 
 export default function SiteHeader() {
+  const entry = useEntry('navigation');
+  const { preview, content } = useSiteContent();
+  const navigation = entry ? links(section(entry, 'links')) : bundledNavigation;
+  const midpoint = Math.ceil(navigation.length / 2);
   const { pathname, hash, key } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLDialogElement>(null);
@@ -94,8 +107,8 @@ export default function SiteHeader() {
   return (
     <header
       className="site-header editorial-header"
-      onPointerOver={warmLink}
-      onFocus={warmLink}
+      onPointerOver={preview || content?.release ? undefined : warmLink}
+      onFocus={preview || content?.release ? undefined : warmLink}
     >
       <a className="skip-link" href="#main-content">
         Skip to content
@@ -105,14 +118,14 @@ export default function SiteHeader() {
           className="header-navigation header-navigation-left"
           aria-label="Primary navigation"
         >
-          {navigation.slice(0, 3).map(desktopLink)}
+          {navigation.slice(0, midpoint).map(desktopLink)}
         </nav>
         <Brand />
         <nav
           className="header-navigation header-navigation-right"
           aria-label="More navigation"
         >
-          {navigation.slice(3).map(desktopLink)}
+          {navigation.slice(midpoint).map(desktopLink)}
         </nav>
         <button
           type="button"

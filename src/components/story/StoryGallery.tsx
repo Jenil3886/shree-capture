@@ -1,4 +1,4 @@
-import Photo from '../Photo';
+import Photo from '../../cms/PlacementPhoto';
 import type { ViewerPhoto } from '../gallery/PhotoViewer';
 
 export type StoryFrame = ViewerPhoto & {
@@ -25,6 +25,8 @@ export default function StoryGallery({
           <div className="sequence-image">
             <Photo
               id={frame.id}
+              entry={frame.entry}
+              references={frame.references}
               viewer={{ title: frame.title, onOpen: () => onView(index) }}
             />
           </div>

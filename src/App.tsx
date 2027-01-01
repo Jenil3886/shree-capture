@@ -9,6 +9,7 @@ import StudioProvider from './components/studio/StudioProvider';
 import Seo from './seo/Seo';
 import { publicPageRoutes } from './routes';
 import { reportBrowserError } from './components/studio/browserErrors';
+import { useSiteContent } from './cms/content';
 
 class RouteErrorBoundary extends Component<
   { children: ReactNode; path: string },
@@ -51,6 +52,7 @@ class RouteErrorBoundary extends Component<
 
 export default function App() {
   const { pathname } = useLocation();
+  const { preview, content } = useSiteContent();
   const packagesPage = /^\/packages(?:\/|$)/.test(pathname);
   const isConceptPreview =
     import.meta.env.DEV && pathname.startsWith('/__concepts/');
@@ -60,9 +62,36 @@ export default function App() {
         <Seo />
         <div
           className={`public-workspace flex min-h-screen flex-col ${pathname === '/' ? 'is-home' : ''} ${isConceptPreview ? 'is-concept-preview' : ''}`}
+          onClickCapture={
+            preview || content?.release
+              ? (event) => {
+                  const anchor =
+                    event.target instanceof Element &&
+                    event.target.closest('a');
+                  if (!anchor) return;
+                  if (preview) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  } else if (
+                    anchor.origin === window.location.origin &&
+                    anchor.pathname !== window.location.pathname &&
+                    !anchor.target &&
+                    !anchor.hasAttribute('download') &&
+                    event.button === 0 &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.shiftKey &&
+                    !event.altKey
+                  ) {
+                    event.preventDefault();
+                    window.location.assign(anchor.href);
+                  }
+                }
+              : undefined
+          }
         >
           {!isConceptPreview && <SiteHeader />}
-          {!isConceptPreview && !packagesPage && <StudioToolbar />}
+          {!isConceptPreview && !packagesPage && !preview && <StudioToolbar />}
           <RouteErrorBoundary path={pathname}>
             <Suspense
               fallback={

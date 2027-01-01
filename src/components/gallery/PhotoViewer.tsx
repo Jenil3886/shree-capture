@@ -6,10 +6,61 @@ import {
 } from '../../data/photoPlacements';
 import { bundledPhotoVariants } from '../../data/photoVariants';
 import { useStudio } from '../studio/studioContext';
+import EditorialPicture from '../../cms/EditorialPicture';
+import type { Entry, Media } from '../../cms/model';
 
-export type ViewerPhoto = { id: string; title: string };
+export type ViewerPhoto = {
+  id: string;
+  title: string;
+  entry?: Entry;
+  references?: Media[];
+};
 
 function ViewerImage({
+  item,
+  photo,
+  visible,
+  onReady,
+  onFailure,
+}: {
+  item: ViewerPhoto;
+  photo?: SavedPhoto;
+  visible: boolean;
+  onReady(): void;
+  onFailure(): void;
+}) {
+  if (item.entry && item.references?.length) {
+    const chosen =
+      item.references.find(({ slot }) => slot === 'desktop-hero') ??
+      item.references[0];
+    return (
+      <div
+        className={visible ? 'viewer-current' : 'viewer-pending'}
+        aria-hidden={!visible}
+      >
+        <EditorialPicture
+          entry={item.entry}
+          references={[chosen]}
+          sizes="94vw"
+          viewing
+          onReady={onReady}
+          onFailure={onFailure}
+        />
+      </div>
+    );
+  }
+  return (
+    <BundledViewerImage
+      item={item}
+      photo={photo}
+      visible={visible}
+      onReady={onReady}
+      onFailure={onFailure}
+    />
+  );
+}
+
+function BundledViewerImage({
   item,
   photo,
   visible,
@@ -156,7 +207,10 @@ export default function PhotoViewer({
               if (index === selected) setVisible(index);
             }}
             onFailure={() => {
-              if (index === selected) setFailed(index);
+              if (index === selected) {
+                setFailed(index);
+                setVisible(undefined);
+              }
             }}
           />
         ))}

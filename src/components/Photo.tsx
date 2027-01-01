@@ -1,3 +1,4 @@
+import { useBusinessContact } from './enquiry/businessContact';
 import { lazy, Suspense, useState } from 'react';
 import { photoAlt, photoPlacements } from '../data/photoPlacements';
 import {
@@ -34,6 +35,7 @@ function PhotoImage({
   sizes?: string;
   viewer?: ViewerTrigger;
 }) {
+  const { contact } = useBusinessContact();
   const variants = photo.variants?.length
     ? photo.variants
     : bundledPhotoVariants(photo.src);
@@ -115,7 +117,7 @@ function PhotoImage({
           ) : (
             <>
               <img
-                src="/brand/emblem.webp"
+                src={contact?.icon ?? '/brand/emblem.webp'}
                 width="48"
                 height="40"
                 alt=""
@@ -161,6 +163,8 @@ export default function Photo({
   responsiveHero = false,
   decorative = false,
   viewer,
+  altText,
+  bundledOnly = false,
 }: {
   id: string;
   className?: string;
@@ -170,11 +174,13 @@ export default function Photo({
   decorative?: boolean;
   sizes?: string;
   viewer?: ViewerTrigger;
+  altText?: string;
+  bundledOnly?: boolean;
 }) {
   const { photos, editing, editingRequested, sessionKey } = useStudio();
   const [openFor, setOpenFor] = useState('');
   const placement = photoPlacements[id];
-  const saved = photos[id];
+  const saved = bundledOnly ? undefined : photos[id];
   const photo = saved && saved.revision > 0 ? saved : placement;
 
   return (
@@ -186,7 +192,7 @@ export default function Photo({
         key={photo.src}
         photo={{
           ...photo,
-          alt: decorative ? '' : photoAlt(placement, saved),
+          alt: decorative ? '' : (altText ?? photoAlt(placement, saved)),
         }}
         fallback={placement.src}
         hero={priority}

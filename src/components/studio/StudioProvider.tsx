@@ -5,6 +5,7 @@ import type { SavedPhoto } from '../../data/photoPlacements';
 import { readWithRetry, studioApi, type StudioSession } from './api';
 import { StudioContext, type StudioState } from './studioContext';
 import { isSessionIdentity, useSession } from './useSession';
+import { useSiteContent } from '../../cms/content';
 
 const publicPhotoFreshnessMs = 60_000;
 
@@ -17,6 +18,7 @@ function isPortfolioSession(value: unknown): value is StudioSession {
 
 export default function StudioProvider({ children }: { children: ReactNode }) {
   const [photos, setPhotos] = useState<StudioState['photos']>({});
+  const { preview } = useSiteContent();
   const lastPublicPhotoRead = useRef(0);
   const { search, pathname } = useLocation();
   const packagesPage = /^\/packages(?:\/|$)/.test(pathname);
@@ -51,7 +53,7 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    if (packagesPage) return;
+    if (packagesPage || preview) return;
     const controller = new AbortController();
     const { signal } = controller;
     const isPublicWebsite = import.meta.env.BASE_URL === '/';
@@ -102,7 +104,7 @@ export default function StudioProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', onReconnect);
       controller.abort();
     };
-  }, [packagesPage]);
+  }, [packagesPage, preview]);
 
   async function savePhoto(id: string, data: FormData) {
     if (!authenticated) throw new Error('Verify Studio access before saving.');

@@ -2,6 +2,9 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build, type Plugin, type ResolvedConfig } from 'vite';
+import type { Content } from '../src/cms/model';
+import { readRelease } from './validateCmsRelease.ts';
+import { publicRoutesFor, sliceRelease } from '../src/cms/release.ts';
 
 export function prerender(): Plugin {
   let config: ResolvedConfig;
@@ -49,6 +52,28 @@ export function prerender(): Plugin {
       if (!headMarker.test(template) || !template.includes(rootMarker)) {
         throw new Error('Public HTML is missing the prerender placeholders.');
       }
+      const release = process.env.SHREE_CMS_RELEASE_FILE;
+      const offline = Boolean(
+        release &&
+        process.env.SHREE_OFFLINE_SEO === '1' &&
+        !process.env.SHREE_CMS_PREVIEW_BUILD &&
+        process.env.VITE_SITE_ENV === 'production' &&
+        out === resolve(dirname(release), 'offline-seo') &&
+        out.startsWith(
+          resolve(config.root, '../output/phase5-seo-management') + '/',
+        ),
+      );
+      if (
+        (release || process.env.SHREE_CMS_PREVIEW_BUILD) &&
+        (process.env.RENDER ||
+          process.env.RENDER_EXTERNAL_HOSTNAME ||
+          (!offline && process.env.VITE_SITE_ENV !== 'staging') ||
+          process.env.VITE_API_BASE_URL !== '/api')
+      )
+        throw new Error(
+          'CMS release and preview builds require the local staging policy and same-origin API.',
+        );
+      const content = release ? await readRelease(release, out) : undefined;
       const scratch = await mkdtemp(
         resolve(config.root, 'node_modules', '.shree-seo-'),
       );
@@ -81,6 +106,7 @@ export function prerender(): Plugin {
         )) as {
           render(
             path: string,
+            content?: Content,
           ): Promise<{ head: string; body: string; entry?: string }>;
           privateLogin: string;
           sharedPackages: string;
@@ -89,13 +115,32 @@ export function prerender(): Plugin {
           sitemapUrls(): string[];
           siteIndexable: boolean;
         };
+        if (process.env.SHREE_CMS_PREVIEW_BUILD === '1') {
+          const preview = template
+            .replace(
+              headMarker,
+              '<meta name="robots" content="noindex, nofollow">',
+            )
+            .replace(
+              rootMarker,
+              '<div id="root" data-preview-origin="__STUDIO_ORIGIN__"></div>',
+            );
+          await writeFile(resolve(out, 'preview-shell.html'), preview);
+        }
+        const releaseRoutes = publicRoutesFor(publicRoutes, content);
+        if (content)
+          await writeFile(
+            resolve(out, 'cms-routes.json'),
+            JSON.stringify(releaseRoutes),
+          );
         for (const path of [
-          ...publicRoutes,
+          ...releaseRoutes,
           privateLogin,
           sharedPackages,
           '/404.html',
         ]) {
-          const page = await render(path);
+          const projected = sliceRelease(content, path);
+          const page = await render(path, projected);
           const target = resolve(
             out,
             path === '/404.html' ? '404.html' : '.' + path + '/index.html',
@@ -126,36 +171,63 @@ export function prerender(): Plugin {
           );
           // React suppresses image hints inside <picture>. Preload only the
           // preferred format, using the browser's exact source selection.
-          const source = body.match(
-            /<source type="image\/avif" srcSet="([^"]+)" sizes="([^"]+)"\s*\/>/,
-          );
+          const scoped = [
+            ...body.matchAll(/<source\b[^>]*\bdata-cms-lead="true"[^>]*>/g),
+          ];
+          const source = scoped.length
+            ? undefined
+            : body.match(
+                /<source type="image\/avif" srcSet="([^"]+)" sizes="([^"]+)"\s*\/>/,
+              );
           if (source) {
             lead.push(
               `<link rel="preload" as="image" type="image/avif" imageSrcSet="${source[1]}" imageSizes="${source[2]}" fetchpriority="high">`,
             );
           }
+          for (const [tag] of scoped) {
+            const attribute = (name: string) =>
+              tag.match(new RegExp('\\b' + name + '="([^"]*)"'))?.[1];
+            const media = attribute('media');
+            lead.push(
+              '<link rel="preload" as="image" type="' +
+                attribute('type') +
+                '" imageSrcSet="' +
+                attribute('srcSet') +
+                '" imageSizes="' +
+                attribute('sizes') +
+                '"' +
+                (media ? ' media="' + media + '"' : '') +
+                ' fetchpriority="high">',
+            );
+          }
           const head = [...lead, page.head].join('\n    ');
-          // Discover the main stylesheet before the metadata graph and scripts.
+          // Discover both stylesheets before metadata and module requests.
           const stylesheet =
             template.match(/<link rel="stylesheet"[^>]+>/)?.[0] ?? '';
           // On photo-led pages the brand mark is already present in the
           // initial header. Reserve the early image preload for the hero.
-          const shell = source
-            ? template.replace(
-                '<link rel="preload" as="image" href="/brand/header-wordmark.webp"',
-                '<link rel="preload" as="image" fetchpriority="low" href="/brand/header-wordmark.webp"',
-              )
-            : template;
+          const shell =
+            source || scoped.length
+              ? template.replace(
+                  '<link rel="preload" as="image" href="/brand/header-wordmark.webp"',
+                  '<link rel="preload" as="image" fetchpriority="low" href="/brand/header-wordmark.webp"',
+                )
+              : template;
           const html = shell
             .replace(stylesheet, '')
-            .replace(
-              '</head>',
-              () => [...css, ...preloads].join('\n    ') + '\n  </head>',
+            .replace('</head>', () => preloads.join('\n    ') + '\n  </head>')
+            .replace(headMarker, () =>
+              [stylesheet, ...css, head].join('\n    '),
             )
-            .replace(headMarker, () => stylesheet + '\n    ' + head)
             .replace(
               rootMarker,
-              () => `<div id="root" data-prerendered="${path}">${body}</div>`,
+              () =>
+                `<div id="root" data-prerendered="${path}">${body}</div>` +
+                (projected
+                  ? '<script type="application/json" id="cms-release">' +
+                    JSON.stringify(projected).replaceAll('<', '\\u003c') +
+                    '</script>'
+                  : ''),
             );
           await writeFile(target, html);
         }
@@ -164,8 +236,17 @@ export function prerender(): Plugin {
             .replaceAll('&', '&amp;')
             .replaceAll('<', '&lt;')
             .replaceAll('>', '&gt;');
-        const urls = sitemapUrls().map((url) => {
-          const images = sitemapImages(url).map(
+        const eligible =
+          content && siteIndexable
+            ? releaseRoutes
+                .filter((path) => !content.pages?.[path]?.body.seo?.noindex)
+                .map(
+                  (path) =>
+                    new URL(path, 'https://shreecapture.onrender.com').href,
+                )
+            : sitemapUrls();
+        const urls = eligible.map((url) => {
+          const images = (content ? [] : sitemapImages(url)).map(
             (src) =>
               `<image:image><image:loc>${xml(src)}</image:loc></image:image>`,
           );

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { storyCoverId } from '../../data/photoPlacements';
 import type { Story } from '../../data/portfolio';
-import Photo from '../Photo';
+import Photo from '../../cms/PlacementPhoto';
+import { photoAt } from '../../cms/catalogue';
+import type { Entry } from '../../cms/model';
 
 type Props = {
   story: Story;
@@ -9,6 +11,7 @@ type Props = {
   frame: Story['frame'];
   headingLevel?: 2 | 3;
   onView?: () => void;
+  entry?: Entry;
 };
 
 export default function StoryCard({
@@ -17,6 +20,7 @@ export default function StoryCard({
   editorial,
   headingLevel = 2,
   onView,
+  entry,
 }: Props) {
   const Heading = `h${headingLevel}` as const;
   const title = story.cardTitle ?? story.title;
@@ -25,6 +29,8 @@ export default function StoryCard({
       <div className="story-card-photo">
         <Photo
           id={storyCoverId(story.slug)}
+          entry={entry}
+          references={photoAt(entry, 'cover') ?? photoAt(entry, 'hero')}
           sizes="(max-width: 1050px) 45vw, 30vw"
           viewer={onView ? { title, onOpen: onView } : undefined}
         />
@@ -42,7 +48,8 @@ export default function StoryCard({
           to={`/story/${story.slug}`}
           aria-label={`Read story: ${title}`}
         >
-          {editorial ? 'Read story' : 'View story'} <span aria-hidden="true">↗</span>
+          {editorial ? 'Read story' : 'View story'}{' '}
+          <span aria-hidden="true">↗</span>
         </Link>
       </div>
     </article>

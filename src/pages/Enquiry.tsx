@@ -1,7 +1,8 @@
 import { publicEnquiryOrigin } from '../components/studio/deployment';
 import { useSearchParams } from 'react-router-dom';
 import { collectionPhotoId, storyCoverId } from '../data/photoPlacements';
-import Photo from '../components/Photo';
+import Photo from '../cms/PlacementPhoto';
+import { section, useEntry } from '../cms/content';
 import DirectContact from '../components/enquiry/DirectContact';
 import EnquiryForm from '../components/enquiry/EnquiryForm';
 import { findCategory, stories } from '../data/portfolio';
@@ -14,6 +15,10 @@ export default function Enquiry() {
   const suggestedEvent =
     findCategory(params.get('category')) ?? story?.category;
   const category = suggestedEvent ?? 'Portrait';
+  const entry = useEntry('enquiry');
+  const hero = section(entry, 'hero');
+  const card = section(entry, 'direct-contact');
+  const heading = entry?.body.heading;
 
   function clearStory() {
     const next = new URLSearchParams(params);
@@ -32,16 +37,27 @@ export default function Enquiry() {
     <main id="main-content" tabIndex={-1} className="enquiry-page flex-1">
       <header className="enquiry-opening page-shell">
         <div className="enquiry-intro">
-          <p className="editorial-overline">Contact Shree Capture</p>
+          <p className="editorial-overline">
+            {hero?.eyebrow ?? 'Contact Shree Capture'}
+          </p>
           <h1 className="editorial-title">
-            Tell us what you’re <em>planning.</em>
+            {heading && heading !== 'Tell us what you’re planning.' ? (
+              heading
+            ) : (
+              <>
+                Tell us what you’re <em>planning.</em>
+              </>
+            )}
           </h1>
           <p>
-            Planning a wedding, film or portrait session in Surat? Share your plans or contact us directly to check availability for another location.
+            {entry?.body.description ??
+              'Planning a wedding, film or portrait session in Surat? Share your plans or contact us directly to check availability for another location.'}
           </p>
         </div>
         <div className="enquiry-opening-photo">
           <Photo
+            entry={entry}
+            references={storyTitle || suggestedEvent ? undefined : hero?.media}
             id={story ? storyCoverId(story.slug) : collectionPhotoId(category)}
             priority
             sizes="(max-width: 767px) calc(100vw - 40px), (max-width: 1200px) 40vw, 460px"
@@ -86,10 +102,19 @@ export default function Enquiry() {
               Continue to the public enquiry form
             </a>
           ) : (
-            <EnquiryForm suggestedEvent={suggestedEvent} story={storyTitle} />
+            <EnquiryForm
+              suggestedEvent={suggestedEvent}
+              story={storyTitle}
+              copy={entry?.body.enquiryCopy}
+            />
           )}
         </section>
-        <DirectContact />
+        {(entry?.body.layoutVersion !== 1 || card) && (
+          <DirectContact
+            heading={card?.heading}
+            description={card?.description}
+          />
+        )}
       </div>
     </main>
   );

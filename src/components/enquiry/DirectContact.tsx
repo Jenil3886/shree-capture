@@ -1,45 +1,100 @@
-import { outageContact, useBusinessContact } from './businessContact';
+import { useBusinessContact } from './businessContact';
 import { formatPhone, studioInstagram } from '../../data/contacts';
 import EnquiryIcon from './EnquiryIcon';
 
-export default function DirectContact() {
-  const { contact, refresh } = useBusinessContact();
+export default function DirectContact({
+  heading,
+  description,
+}: {
+  heading?: string;
+  description?: string;
+}) {
+  const { contact, fallback } = useBusinessContact();
+  const instagram =
+    contact?.version === 2
+      ? contact.socials?.instagram
+      : contact && !fallback
+        ? studioInstagram.url
+        : undefined;
+  const socialRows = [
+    ['Instagram', instagram],
+    ['Facebook', contact?.socials?.facebook],
+    ['YouTube', contact?.socials?.youtube],
+  ] as const;
   const channels = [
-    ...(contact
-      ? ([
+    ...(contact?.calling
+      ? [
           {
             icon: 'phone',
-            label: 'Call the studio',
+            label: 'Call us',
             href: 'tel:+' + contact.calling,
             detail: formatPhone(contact.calling),
-          },
-          ...(contact.whatsapp
-            ? ([
-                {
-                  icon: 'chat',
-                  label: 'WhatsApp',
-                  href: 'https://wa.me/' + contact.whatsapp,
-                  external: true,
-                },
-              ] as const)
-            : []),
-          { icon: 'mail', label: 'Email', href: 'mailto:' + contact.email },
-        ] as const)
+          } as const,
+        ]
       : []),
-    {
-      icon: 'instagram',
-      label: 'Instagram',
-      href: studioInstagram.url,
-      external: true,
-    },
-  ] as const;
+    ...(contact?.alternateCalling
+      ? [
+          {
+            icon: 'phone',
+            label: 'Alternate phone',
+            href: 'tel:+' + contact.alternateCalling,
+            detail: formatPhone(contact.alternateCalling),
+          } as const,
+        ]
+      : []),
+    ...(contact?.email
+      ? [
+          {
+            icon: 'mail',
+            label: 'Email us',
+            href: 'mailto:' + contact.email,
+            detail: contact.email,
+          } as const,
+        ]
+      : []),
+    ...socialRows.flatMap(([label, href]) =>
+      href
+        ? [
+            {
+              icon: label === 'Instagram' ? 'instagram' : 'arrow',
+              label,
+              href,
+              detail:
+                '@' +
+                new URL(href).pathname
+                  .replace(/^\/+|\/+$/g, '')
+                  .replace(/^@/, ''),
+              external: true,
+            } as const,
+          ]
+        : [],
+    ),
+    ...(contact?.maps
+      ? [
+          {
+            icon: 'arrow',
+            label: 'Find us',
+            href: contact.maps,
+            detail: contact.address ?? 'Google Maps',
+            external: true,
+          } as const,
+        ]
+      : []),
+  ];
+  if (!channels.length && !contact?.address) return null;
 
   return (
     <aside className="enquiry-direct" aria-labelledby="enquiry-direct-title">
-      <h2 id="enquiry-direct-title">Contact us directly</h2>
+      <h2 id="enquiry-direct-title">{heading ?? 'Get in touch'}</h2>
+      <p className="enquiry-direct-intro">
+        {description ?? 'Prefer to speak with us directly?'}
+      </p>
+      {contact?.address && !contact.maps && (
+        <address>{contact.address}</address>
+      )}
       <ul>
         {channels.map((channel) => (
-          <li key={channel.icon}>
+          <li key={channel.label}>
             <a
               href={channel.href}
               {...('external' in channel && {
@@ -52,27 +107,12 @@ export default function DirectContact() {
               </span>
               <span>
                 <strong>{channel.label}</strong>
-                {'detail' in channel && <small>{channel.detail}</small>}
-              </span>
-              <span className="enquiry-channel-arrow">
-                <EnquiryIcon name="arrow" />
+                <small>{channel.detail}</small>
               </span>
             </a>
           </li>
         ))}
       </ul>
-      {contact === outageContact && (
-        <div role="status" className="enquiry-submit-note">
-          Showing backup contact details.{' '}
-          <button
-            type="button"
-            className="enquiry-text-button"
-            onClick={refresh}
-          >
-            Retry contact lookup
-          </button>
-        </div>
-      )}
     </aside>
   );
 }
